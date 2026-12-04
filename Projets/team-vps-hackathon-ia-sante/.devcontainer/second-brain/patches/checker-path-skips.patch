@@ -1,0 +1,135 @@
+Local patch checker-path-skips for v0.20.0-16-gf79c64f, saved 2026-11-05T13:38Z by install.sh --save-patch.
+
+diff --git a/hooks/validate-ai-first.sh b/hooks/validate-ai-first.sh
+index d8eb899..797a8ec 100755
+--- a/hooks/validate-ai-first.sh
++++ b/hooks/validate-ai-first.sh
+@@ -39,6 +39,12 @@
+ #   - Skips any file not ending in .md
+ #   - AI_FIRST_SKIP_CHECKS (env or the toolkit .env) turns individual checks
+ #     off for a vault, comma-separated: AI_FIRST_SKIP_CHECKS=5
++#   - AI_FIRST_PATH_SKIP_CHECKS (env or the toolkit .env) turns checks off per
++#     vault-relative path prefix, `;`-separated `<prefix>=<checks>` entries where
++#     <checks> is a comma-separated list or `all`:
++#       AI_FIRST_PATH_SKIP_CHECKS="Proposals/=4,5;Boards/=1,2,3,4,5,7"
++#     The first matching entry applies, on top of AI_FIRST_SKIP_CHECKS. A boards
++#     folder named by an entry is checked per that entry instead of skipped.
+ #
+ # Exit codes:
+ #   0 = pass (silent), or warn via JSON on stdout (write is NOT reverted)
+@@ -232,13 +238,37 @@ case "$FILE_KEY" in
+   *) exit 0 ;;
+ esac
+ 
++# Per-path opt-out: the first AI_FIRST_PATH_SKIP_CHECKS entry whose prefix starts
++# the vault-relative path adds its checks to SKIP_CHECKS (`all` skips the file).
++PATH_SKIP_RAW="${AI_FIRST_PATH_SKIP_CHECKS:-}"
++[[ -z "$PATH_SKIP_RAW" ]] && PATH_SKIP_RAW=$(env_value AI_FIRST_PATH_SKIP_CHECKS)
++REL_KEY="${FILE_KEY#"$VAULT_KEY"/}"
++PATH_SKIP_MATCHED=0
++if [[ -n "$PATH_SKIP_RAW" ]]; then
++  IFS=';' read -ra _path_skip_entries <<< "$PATH_SKIP_RAW"
++  for _entry in "${_path_skip_entries[@]}"; do
++    _prefix=$(path_key "$(printf '%s' "${_entry%%=*}" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')")
++    _checks=$(printf '%s' "${_entry#*=}" | tr -d '[:space:]')
++    [[ -z "$_prefix" || "$_entry" != *=* ]] && continue
++    if [[ "$REL_KEY" == "$_prefix"* ]]; then
++      [[ "$_checks" == all ]] && exit 0
++      SKIP_CHECKS="${SKIP_CHECKS}${_checks},"
++      PATH_SKIP_MATCHED=1
++      break
++    fi
++  done
++fi
++
+ # Skip non-first-class paths. On Windows shells the match is case-insensitive
+ # (nocasematch, bash 3.1+), as the filesystem is, so the mixed-case entries
+ # below keep matching the lowercased key; elsewhere the case is exact.
+ case "$(uname -s 2>/dev/null)" in MINGW*|MSYS*|CYGWIN*) shopt -s nocasematch ;; esac
+ case "$FILE_KEY" in
+-  */raw/*|*/templates/*|*/_export/*|"$VAULT_KEY"/.obsidian/*|*/.git/*|*/.trash/*|*/.claude/*|*/.claude-memory/*|*/boards/*|*/Boards/*|*/Logs/*|*/_CLAUDE.md|*/Home.md|*/index.md|*/log.md|*/catchup.md)
++  */raw/*|*/templates/*|*/_export/*|"$VAULT_KEY"/.obsidian/*|*/.git/*|*/.trash/*|*/.claude/*|*/.claude-memory/*|*/Logs/*|*/_CLAUDE.md|*/Home.md|*/index.md|*/log.md|*/catchup.md)
+     exit 0 ;;
++  */boards/*|*/Boards/*)
++    # The kanban exception, unless a path entry above already decides the checks.
++    (( PATH_SKIP_MATCHED )) || exit 0 ;;
+ esac
+ shopt -u nocasematch
+ 
+diff --git a/tests/test_validate_hook_path_skips.py b/tests/test_validate_hook_path_skips.py
+new file mode 100644
+index 0000000..b84a773
+--- /dev/null
++++ b/tests/test_validate_hook_path_skips.py
+@@ -0,0 +1,71 @@
++"""AI_FIRST_PATH_SKIP_CHECKS turns checks off per vault-relative path prefix.
++
++A vault that keeps documents in another style (a repository's design proposals,
++a plugin's board files) next to its AI-first notes needs some checks off for
++those folders only, while the secret scan keeps running everywhere it is not
++named. These pin the prefix match, the `all` form, and the boards exception
++giving way to an entry.
++"""
++
++from __future__ import annotations
++
++import json
++import os
++import subprocess
++from pathlib import Path
++
++from _bash import BASH
++
++REPO_ROOT = Path(__file__).resolve().parents[1]
++HOOK = REPO_ROOT / "hooks/validate-ai-first.sh"
++KEY = "sk-proj-" + "AbCdEfGhIjKlMnOpQrStUvWxYz0123456789AbCd"
++# Frontmatter complete, no preamble, an em dash: checks 4 and 5 fire, nothing else.
++STYLED = "---\ntype: note\ndate: 2026-11-05\ntags: [x]\nai-first: true\n---\n# Title — dash\n"
++
++
++def run(vault: Path, note: Path, skips: str | None) -> str:
++    env = dict(os.environ, OBSIDIAN_VAULT_PATH=str(vault), OBSIDIAN_ENV_FILE=str(vault / "none.env"))
++    env.pop("AI_FIRST_SKIP_CHECKS", None)
++    env.pop("AI_FIRST_PATH_SKIP_CHECKS", None)
++    if skips is not None:
++        env["AI_FIRST_PATH_SKIP_CHECKS"] = skips
++    result = subprocess.run(
++        [BASH, str(HOOK)],
++        input=json.dumps({"tool_name": "Write", "tool_input": {"file_path": str(note)}}),
++        env=env, capture_output=True, text=True,
++    )
++    assert result.returncode == 0, result.stderr
++    return json.loads(result.stdout)["systemMessage"] if result.stdout.strip() else ""
++
++
++def note(vault: Path, relative: str, text: str) -> Path:
++    path = vault / relative
++    path.parent.mkdir(parents=True, exist_ok=True)
++    path.write_text(text, encoding="utf-8")
++    return path
++
++
++def test_a_matching_prefix_skips_its_checks_only(tmp_path):
++    styled = note(tmp_path, "Proposals/p/notes.md", STYLED)
++    assert run(tmp_path, styled, None) != ""
++    assert run(tmp_path, styled, "Proposals/=4,5") == ""
++    keyed = note(tmp_path, "Proposals/p/plan.md", STYLED + f'\ntoken = "{KEY}"\n')
++    assert "secret" in run(tmp_path, keyed, "Proposals/=4,5")
++
++
++def test_a_path_outside_every_prefix_keeps_every_check(tmp_path):
++    styled = note(tmp_path, "Ideas/i.md", STYLED)
++    assert run(tmp_path, styled, "Proposals/=4,5") != ""
++
++
++def test_all_skips_the_file(tmp_path):
++    manual = note(tmp_path, "AGENTS.md", "# Manual\n")
++    assert run(tmp_path, manual, "AGENTS.md=all") == ""
++    nested = note(tmp_path, "Proposals/AGENTS.md", "# Guidelines\n")
++    assert run(tmp_path, nested, "AGENTS.md=all") != ""
++
++
++def test_boards_are_skipped_unless_an_entry_names_them(tmp_path):
++    board = note(tmp_path, "Boards/b.md", f'---\npm-project: true\n---\n\nkey "{KEY}"\n')
++    assert run(tmp_path, board, None) == ""
++    assert "secret" in run(tmp_path, board, "Boards/=1,2,3,4,5,7")

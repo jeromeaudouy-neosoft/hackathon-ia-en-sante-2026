@@ -1,0 +1,65 @@
+# ----- AI agents (per-developer state; .devcontainer/devcontainer.json) -----
+# Agent homes: credentials, sessions, history, memory. Bind-mounted to ~/.ai.
+/.ai/
+# Cross-agent skills, rebuilt by .devcontainer/second-brain/install.sh
+/.agents/skills/
+/.vibe/
+/.claude/settings.local.json
+
+# ----- Dev container -----
+# Host-specific values written by .devcontainer/initialize.sh (UIDs, docker group)
+/.env
+
+# ----- Vault (docs/vault/): private by default; only the paths below are shared -----
+# Everything else in the vault (daily notes, ideas, people, logs, the Crew
+# logbook...) stays on this machine. A new folder is private until a rule
+# below names it. No secrets in a shared path (docs/vault/AGENTS.md).
+/docs/vault/*
+!/docs/vault/AGENTS.md
+!/docs/vault/_CLAUDE.md
+!/docs/vault/.claude/
+!/docs/vault/Home.md
+!/docs/vault/Bases/
+!/docs/vault/Architecture/
+!/docs/vault/Templates/
+!/docs/vault/Pitfalls/
+!/docs/vault/.obsidian/
+/docs/vault/.obsidian/*
+!/docs/vault/.obsidian/app.json
+!/docs/vault/.obsidian/community-plugins.json
+!/docs/vault/Proposals/
+!/docs/vault/Boards/
+/docs/vault/Boards/*
+!/docs/vault/Boards/Proposals.md
+!/docs/vault/Boards/Proposals_tasks/
+
+# ----- JetBrains (user-specific files) -----
+.idea
+.idea/**/workspace.xml
+.idea/**/tasks.xml
+.idea/**/usage.statistics.xml
+.idea/**/dictionaries
+.idea/**/shelf
+.idea/**/dataSources/
+.idea/**/dataSources.local.xml
+.idea/httpRequests
+http-client.private.env.json
+
+# ----- Common -----
+.DS_Store
+*.log
+*.tmp
+__pycache__/
+*.py[cod]
+
+# ----- Project (Veille: backend, frontend) -----
+frontend/node_modules/
+frontend/.next/
+frontend/next-env.d.ts
+frontend/tsconfig.tsbuildinfo
+backend/.venv/
+backend/.pytest_cache/
+backend/.test-veille.db
+# Backend env files (backend/.env.example is the template)
+.env
+.vscode/

@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Veille de nuit — capteur de lit</title>
+<style>
+  :root { --bg:#0f1115; --card:#181b22; --line:#262a33; --txt:#e8eaed; --mut:#9aa0a6; --ok:#2e9e58; --agit:#c77a1a; --al:#a31515; --c1:#4fd67b; --c2:#e28ad0; }
+  * { box-sizing:border-box; }
+  html, body { height:100%; margin:0; }
+  body { font-family:system-ui,"Segoe UI",sans-serif; background:var(--bg); color:var(--txt); display:flex; flex-direction:column; overflow:hidden; }
+  header { display:flex; align-items:center; gap:14px; padding:10px 18px; border-bottom:1px solid var(--line); flex:none; }
+  h1 { font-size:17px; margin:0; font-weight:600; white-space:nowrap; }
+  .pill { padding:4px 12px; border-radius:999px; font-size:13px; background:var(--line); color:var(--mut); white-space:nowrap; }
+  .pill.live { background:#123d22; color:#7ee2a0; } .pill.dead { background:#4a1512; color:#ff9b90; }
+  #etat-chip { padding:6px 18px; border-radius:999px; font-weight:700; font-size:16px; background:var(--line); white-space:nowrap; transition:background .25s; }
+  nav { display:flex; gap:6px; margin-left:auto; }
+  nav button { padding:9px 18px; border:0; border-radius:10px; font-size:15px; font-weight:600; cursor:pointer; background:transparent; color:var(--mut); }
+  nav button.on { background:#2d5bd7; color:#fff; }
+  main { flex:1; min-height:0; padding:14px 18px; }
+  .onglet { display:none; height:100%; gap:14px; } .onglet.on { display:grid; }
+  .card { background:var(--card); border-radius:14px; padding:14px; min-height:0; min-width:0; display:flex; flex-direction:column; }
+  .gros { font-size:30px; font-weight:700; text-align:center; padding:18px 8px; border-radius:12px; background:var(--line); transition:background .25s; }
+  .ligne { display:flex; justify-content:space-between; gap:10px; padding:6px 0; border-bottom:1px solid var(--line); font-size:14px; }
+  .ligne span:first-child { color:var(--mut); } .ligne b { font-variant-numeric:tabular-nums; }
+  label { display:block; color:var(--mut); font-size:13px; margin:12px 0 5px; }
+  select, textarea, input[type=number] { width:100%; padding:8px; border-radius:8px; background:#12141a; color:var(--txt); border:1px solid var(--line); font:inherit; font-size:14px; }
+  textarea { resize:none; }
+  input[type=range] { width:100%; }
+  button.act { padding:10px 14px; border:0; border-radius:10px; font-size:14px; font-weight:600; cursor:pointer; background:#1f8a4c; color:#fff; }
+  button.sec { padding:7px 12px; border:0; border-radius:8px; font-size:13px; cursor:pointer; background:#30343f; color:var(--txt); }
+  button:disabled { opacity:.5; cursor:default; }
+  .hint { color:var(--mut); font-size:13px; line-height:1.45; }
+  .coche { display:flex; gap:8px; align-items:center; color:var(--txt); font-size:14px; margin-top:10px; }
+  canvas { width:100%; flex:1; min-height:0; display:block; }
+  #plan { width:100%; flex:1; min-height:0; background:#0f1115; border-radius:12px; touch-action:none; user-select:none; }
+  video { width:100%; flex:1; min-height:0; background:#0b0d11; border-radius:10px; object-fit:contain; transform:scaleX(-1); }
+  ol { margin:6px 0 0; padding-left:20px; font-size:13px; line-height:1.6; }
+  /* Témoin du son : dit en permanence si la voix sort de cet onglet, et s'allume quand elle parle. */
+  #son-temoin { display:inline-flex; align-items:center; gap:8px; padding:5px 12px; border-radius:999px; font-size:13px; white-space:nowrap; background:var(--line); color:var(--mut); cursor:pointer; border:0; font-family:inherit; }
+  #son-temoin.bloque { background:#6b4a12; color:#ffe9a8; }
+  #son-temoin.parle { background:#1f8a4c; color:#fff; font-size:15px; font-weight:700; padding:7px 16px; animation:son-bat .6s ease-in-out infinite alternate; }
+  #son-temoin.parle.ferme { background:#b3261e; }
+  #son-temoin.parle.ailleurs { background:#2d5bd7; }
+  #son-niveau { display:none; width:64px; height:10px; border-radius:5px; background:rgba(255,255,255,.25); overflow:hidden; }
+  #son-temoin.parle #son-niveau { display:inline-block; }
+  #son-niveau i { display:block; height:100%; width:0; background:#fff; transition:width .06s linear; }
+  @keyframes son-bat { from { box-shadow:0 0 0 0 rgba(255,255,255,.55); } to { box-shadow:0 0 0 7px rgba(255,255,255,0); } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Veille de nuit — capteur de lit</h1>
+  <span id="etat-chip">—</span>
+  <span id="conn" class="pill">connexion…</span>
+  <button id="son-temoin" type="button" title="Cliquer pour jouer le son de la voix sur cet onglet"><span id="son-texte">Son…</span><span id="son-niveau"><i></i></span></button>
+  <nav>
+    <button data-o="detection" class="on">Détection</button>
+    <button data-o="plan">Plan</button>
+    <button data-o="camera">Caméra</button>
+    <button data-o="ia">IA (voix)</button>
+    <button data-o="capteur">Capteur</button>
+  </nav>
+</header>
+<main>
+  <!-- ======================= DÉTECTION ======================= -->
+  <section class="onglet on" id="o-detection" style="grid-template-columns:330px 1fr">
+    <div class="card">
+      <div id="etat" class="gros">—</div>
+      <div id="cartes" style="margin-top:8px"></div>
+      <label for="risque">Profil de risque du patient</label>
+      <select id="risque"><option value="3">Élevé : alerte après 3 s d'agitation</option><option value="8">Modéré : alerte après 8 s</option><option value="15">Faible : alerte après 15 s</option></select>
+      <div id="bloc-mode" style="display:none"><label for="mode">Capteur qui décide</label>
+      <select id="mode"><option value="2">ESP 2 seul : le lit</option><option value="1">ESP 1 seul</option><option value="accord">Tous : ils doivent être d'accord</option><option value="une">Tous : un seul suffit</option></select></div>
+      <label for="seuil">Seuil « agité » : <b id="seuilv" style="color:var(--txt)">—</b> %</label>
+      <input id="seuil" type="range" min="2" max="40" step="0.5">
+      <div class="coche"><input type="checkbox" id="auto"> <label for="auto" style="margin:0;color:var(--txt)">Seuil automatique</label></div>
+      <button id="calibrer" class="act" style="margin-top:12px">Calibrer : patient en place et calme (20 s)</button>
+      <div class="hint" id="calib-info" style="margin-top:8px">—</div>
+    </div>
+    <div class="card">
+      <canvas id="courbe"></canvas>
+      <div id="legende" class="hint" style="margin-top:6px"></div>
+      <div class="hint" style="margin-top:8px">Derniers épisodes</div>
+      <ol id="journal" style="height:86px;overflow:hidden"></ol>
+    </div>
+  </section>
+
+  <!-- ======================= PLAN ======================= -->
+  <section class="onglet" id="o-plan" style="grid-template-columns:1fr">
+    <div class="card">
+      <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-bottom:8px">
+        <span class="hint">Largeur <input id="plan-l" type="number" step="0.1" min="1" max="20" style="width:70px;display:inline-block"> m</span>
+        <span class="hint">Longueur <input id="plan-h" type="number" step="0.1" min="1" max="20" style="width:70px;display:inline-block"> m</span>
+        <button id="plan-raz" class="sec">Plan d'origine</button>
+        <span class="hint" id="plan-info"></span>
+        <span class="hint" style="margin-left:auto">Fais glisser les appareils. On n'est détecté que sur le trait rose, ou à 30 cm de part et d'autre : le lit doit être dessus.</span>
+      </div>
+      <svg id="plan"></svg>
+    </div>
+  </section>
+
+  <!-- ======================= CAMÉRA ======================= -->
+  <section class="onglet" id="o-camera" style="grid-template-columns:1fr 1fr">
+    <div class="card">
+      <video id="vid" muted playsinline></video>
+      <div style="display:flex;gap:10px;align-items:center;margin-top:10px">
+        <button id="cam-btn" class="act">Activer la webcam</button>
+        <span class="hint" id="cam-msg">Témoin pour vérifier le capteur. L'image reste sur cet ordinateur : rien n'est enregistré ni envoyé.</span>
+      </div>
+    </div>
+    <div class="card">
+      <div class="ligne"><span>Mouvement vu par la caméra</span><b id="cam-mouv">webcam éteinte</b></div>
+      <div class="ligne"><span>Accord capteur ↔ caméra (60 s)</span><b id="cam-accord">—</b></div>
+      <div class="hint" style="margin:8px 0">Accord : 1 = les deux courbes bougent ensemble, 0 = aucun rapport. La caméra ne voit que ce qui est dans son champ.</div>
+      <canvas id="courbe-cam"></canvas>
+      <div class="hint" style="margin-top:6px"><b style="color:#f6a04d">▬ caméra</b> · <b style="color:#8ab4f8">▬ capteur qui décide</b> (chacun à sa propre échelle)</div>
+    </div>
+  </section>
+
+  <!-- ======================= IA (VOIX) ======================= -->
+  <section class="onglet" id="o-ia" style="grid-template-columns:330px 1fr">
+    <div class="card">
+      <div class="coche" style="margin-top:0;font-size:16px;font-weight:600"><input type="checkbox" id="voix-on" style="width:20px;height:20px"> <label for="voix-on" style="margin:0;color:var(--txt);font-size:16px">Voix pour le patient activée</label></div>
+      <div class="hint" style="margin-top:8px">Quand le patient bouge dans son lit, la voix le rassure en trois paliers, pour ne pas le réveiller s'il dort : elle attend, chuchote une fois, parle normalement si l'agitation dure jusqu'à l'alerte, et fermement s'il se lève.</div>
+      <label for="voix-choix">Voix (à choisir à l'oreille)</label>
+      <select id="voix-choix"></select>
+      <div class="hint" id="voix-etat" style="margin-top:10px">—</div>
+      <label for="cle-champ">Clé OpenAI (pour la voix GPT-Live)</label>
+      <div class="hint" id="cle-etat" style="margin-bottom:6px">—</div>
+      <input id="cle-champ" type="password" autocomplete="off" spellcheck="false" placeholder="Coller ici une clé sk-…" style="width:100%;padding:8px;border-radius:8px;background:#12141a;color:var(--txt);border:1px solid var(--line);font:inherit;font-size:14px">
+      <div style="display:flex;gap:8px;margin-top:8px"><button id="cle-garder" class="act" style="padding:8px 12px;font-size:13px">Enregistrer la clé</button><button id="cle-supprimer" class="sec">Supprimer la clé</button></div>
+      <div class="hint" style="margin-top:14px">Dernières voix diffusées</div>
+      <ol id="voix-journal"></ol>
+    </div>
+    <div class="card">
+      <label for="voix-1" style="margin-top:0">1 · Chuchoté, quand l'agitation dure quelques secondes</label>
+      <div style="display:flex;gap:10px"><textarea id="voix-1" rows="2"></textarea><button class="sec" data-ecoute="1">Écouter</button></div>
+      <label for="voix-2">2 · Voix normale, quand l'alerte part</label>
+      <div style="display:flex;gap:10px"><textarea id="voix-2" rows="3"></textarea><button class="sec" data-ecoute="2">Écouter</button></div>
+      <label for="voix-3">3 · Voix ferme, mouvement ample ou lever</label>
+      <div style="display:flex;gap:10px"><textarea id="voix-3" rows="2"></textarea><button class="sec" data-ecoute="3">Écouter</button></div>
+      <div class="hint" style="margin-top:12px">Textes à valider avec le médecin. La voix est GPT-Live d'OpenAI, en direct (« brise » et « sillage » sont les deux voix françaises) ; si elle ne répond pas, l'ordinateur parle avec sa propre voix pour que le patient entende toujours quelque chose.</div>
+    </div>
+  </section>
+  <!-- ======================= CAPTEUR : réglage par le câble USB ======================= -->
+  <section class="onglet" id="o-capteur" style="grid-template-columns:420px 1fr">
+    <div class="card">
+      <div style="font-weight:600;font-size:16px">Changer de Wi-Fi</div>
+      <div class="hint" style="margin-top:6px">À faire chaque fois que le Wi-Fi change : autre téléphone, autre salle, autre ordinateur. Branche le capteur sur cet ordinateur par son câble USB, connecte l'ordinateur au Wi-Fi voulu, puis enregistre.</div>
+      <label for="c-port">Capteur branché</label>
+      <div style="display:flex;gap:8px"><select id="c-port"></select><button id="c-relire" class="sec" style="white-space:nowrap">Relire</button></div>
+      <label for="c-ssid">Nom du Wi-Fi (2,4 GHz seulement)</label>
+      <input id="c-ssid" style="width:100%;padding:8px;border-radius:8px;background:#12141a;color:var(--txt);border:1px solid var(--line);font:inherit;font-size:14px">
+      <label for="c-mdp">Mot de passe du Wi-Fi</label>
+      <input id="c-mdp" type="password" autocomplete="off" style="width:100%;padding:8px;border-radius:8px;background:#12141a;color:var(--txt);border:1px solid var(--line);font:inherit;font-size:14px">
+      <label for="c-adresse">Adresse de cet ordinateur sur ce Wi-Fi</label>
+      <input id="c-adresse" style="width:100%;padding:8px;border-radius:8px;background:#12141a;color:var(--txt);border:1px solid var(--line);font:inherit;font-size:14px">
+      <label for="c-emetteur">Émetteur écouté par le capteur (la borne Wi-Fi)</label>
+      <input id="c-emetteur" style="width:100%;padding:8px;border-radius:8px;background:#12141a;color:var(--txt);border:1px solid var(--line);font:inherit;font-size:14px">
+      <button id="c-regler" class="act" style="margin-top:14px">Enregistrer ce Wi-Fi dans le capteur</button>
+    </div>
+    <div class="card">
+      <div id="c-etat" class="gros" style="font-size:20px;padding:14px 10px">—</div>
+      <div class="hint" style="margin-top:10px">Les trois dernières cases sont remplies d'après le Wi-Fi auquel cet ordinateur est connecté en ce moment. Le lit doit se trouver entre l'émetteur et le capteur. Le mot de passe est envoyé au capteur et n'est gardé nulle part ailleurs.</div>
+      <pre id="c-sortie" style="flex:1;min-height:0;margin:10px 0;background:#0b0d11;padding:10px;border-radius:10px;font-size:12px;color:var(--mut);white-space:pre-wrap;overflow:hidden"></pre>
+      <div style="display:flex;gap:12px;align-items:center">
+        <button id="c-installer" class="sec">Capteur neuf : installer le programme</button>
+        <span class="hint">Seulement pour une carte ESP32-S3 qui n'a jamais servi. Compter une minute, puis enregistrer le Wi-Fi.</span>
+      </div>
+    </div>
+  </section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const BASE = location.pathname.replace(/[^/]*$/, '');                       // fonctionne aussi quand le service est monté sous un préfixe
+const api = (chemin, corps) => fetch(BASE + chemin, corps === undefined ? { cache: 'no-store' } : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corps) });
+const COULEURS = { 1: '#4fd67b', 2: '#e28ad0', 3: '#d9c35a' };
+const NOMS = { 2: 'capteur : trajet à travers le lit, entre le téléphone et lui' };
+const LIBELLES = { deconnecte: ['CAPTEUR DÉCONNECTÉ', 'var(--line)'], attente: ['…', 'var(--line)'], calme: ['CALME', 'var(--ok)'], agite: ['AGITÉ', 'var(--agit)'],
+  alerte_agitation: ['ALERTE : AGITATION', 'var(--al)'], alerte_ample: ['ALERTE : MOUVEMENT AMPLE', 'var(--al)'] };
+const fmt = (v, d = 1, u = '') => v == null ? '—' : v.toFixed(d).replace('.', ',') + u;
+const heure = t => new Date(t * 1000).toLocaleTimeString('fr-FR');
+let etat = null, reglages = null, dernierMessage = 0;
+const histo = [];                                                           // 60 s d'états, pour les courbes
+
+// ---- onglets ---------------------------------------------------------------------------------------------
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x === b));
+  document.querySelectorAll('.onglet').forEach(x => x.classList.toggle('on', x.id === 'o-' + b.dataset.o));
+  dessine();
+});
+
+// ---- flux du service -------------------------------------------------------------------------------------
+function connecte() {
+  const ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + BASE + 'ws');
+  ws.onmessage = e => { const m = JSON.parse(e.data); dernierMessage = Date.now();
+    if (m.type === 'etat') { etat = m; histo.push({ t: m.t, idx: m.indice, seuil: m.seuil, cam: cam.dernier, c: Object.fromEntries(m.cartes.map(c => [c.id, c.indice])), ep: !!m.episode, al: m.etat.startsWith('alerte') });
+      while (histo.length && m.t - histo[0].t > 60) histo.shift(); affiche(); }
+    else if (m.type === 'reglages') { reglages = m; afficheReglages(); }
+    else if (m.type === 'voix') joueVoix(m);
+    else if (m.type === 'son') joueMorceau(m);
+    else if (m.type === 'son_fin') finVoix(m);
+    else if (m.type === 'episode_fin') journal();
+    else if (m.type === 'calibrage') { $('calib-info').textContent = m.ok ? `Calibré : niveau calme ${fmt(m.med)} %, seuil fixé à ${fmt(m.seuil)} %.` : 'Calibrage impossible : pas assez de mesures.'; } };
+  ws.onclose = () => setTimeout(connecte, 1000);
+  ws.onerror = () => { try { ws.close(); } catch {} };
+}
+connecte();
+setInterval(() => { if (Date.now() - dernierMessage > 2500) { $('conn').className = 'pill dead'; $('conn').textContent = 'service injoignable'; } }, 1000);
+
+function affiche() {
+  const [texte, fond] = LIBELLES[etat.etat] || ['—', 'var(--line)'];
+  for (const id of ['etat', 'etat-chip']) { $(id).textContent = texte; $(id).style.background = fond; }
+  const vives = etat.cartes.filter(c => c.vif);
+  $('conn').className = 'pill ' + (vives.length ? 'live' : 'dead');
+  $('conn').textContent = vives.length ? `en direct — ${vives.length} capteur${vives.length > 1 ? 's' : ''}` : 'aucune mesure reçue';
+  $('cartes').innerHTML = etat.cartes.map(c => `<div class="ligne"><span><b style="color:${COULEURS[c.id] || '#9aa0a6'}">■</b> ${etat.cartes.length > 1 ? 'ESP ' + c.id + (etat.decide === c.id ? ' (décide)' : '') : 'Capteur du lit'}</span><b>${c.vif ? fmt(c.indice, 1, ' %') + ' · lien ' + (c.lien ?? '—') + ' dBm' : '<span style="color:#ff9b90">muet</span>'}</b></div>`).join('') || '<div class="hint">Aucun capteur vu pour l\'instant.</div>';
+  $('bloc-mode').style.display = etat.cartes.length > 1 ? '' : 'none';              // inutile avec un seul capteur
+  $('seuilv').textContent = fmt(etat.seuil);
+  if (document.activeElement !== $('seuil')) $('seuil').value = etat.seuil;
+  $('seuil').disabled = etat.auto; $('auto').checked = etat.auto;
+  if (etat.calibrage_en_cours != null) $('calib-info').textContent = `Calibrage en cours : reste immobile encore ${etat.calibrage_en_cours} s…`;
+  $('calibrer').disabled = etat.calibrage_en_cours != null;
+  dessine();
+}
+function afficheReglages() {
+  const r = reglages; $('risque').value = String(r.risque); $('mode').value = String(r.mode); $('voix-on').checked = !!r.voix_active;
+  if (!$('voix-choix').options.length) $('voix-choix').innerHTML = r.voix_possibles.map(v => `<option>${v}</option>`).join('');
+  $('voix-choix').value = r.voix;
+  for (const n of [1, 2, 3]) if (document.activeElement !== $('voix-' + n)) $('voix-' + n).value = r.textes[n] || '';
+  if (r.calibrage && etat?.calibrage_en_cours == null) $('calib-info').textContent = `Calibré à ${heure(r.calibrage.date)} : niveau calme ${fmt(r.calibrage.med)} %, seuil fixé à ${fmt(r.calibrage.seuil)} %.`;
+  else if (!r.calibrage) $('calib-info').textContent = 'Pas encore calibré avec le patient en place.';
+}
+const regle = changement => api('api/reglages', changement);
+$('risque').onchange = () => regle({ risque: Number($('risque').value) });
+$('mode').onchange = () => regle({ mode: $('mode').value });
+$('auto').onchange = () => regle({ auto: $('auto').checked });
+$('seuil').onchange = () => regle({ auto: false, seuil: Number($('seuil').value) });
+$('calibrer').onclick = () => { $('calibrer').disabled = true; api('api/calibrer', {}); };
+async function journal() {
+  const j = await (await api('api/journal')).json();
+  $('journal').innerHTML = j.slice(0, 4).map(e => `<li>${heure(e.debut)} — agitation ${fmt(e.fin - e.debut)} s, pic ${fmt(e.pic)} %${e.ample ? ' · mouvement ample' : ''}${e.alerte ? ' → <b>alerte</b>' : ''}${e.voix ? ' · voix palier ' + e.voix : ''}</li>`).join('') || '<li style="color:var(--mut)">rien pour l\'instant</li>';
+}
+journal();
+
+// ---- courbes ---------------------------------------------------------------------------------------------
+function ajuste(c) { const r = c.getBoundingClientRect(), k = devicePixelRatio || 1; if (c.width !== Math.round(r.width * k) || c.height !== Math.round(r.height * k)) { c.width = Math.round(r.width * k); c.height = Math.round(r.height * k); } return k; }
+function trace(c, series, o = {}) {
+  if (!c.offsetParent) return; const k = ajuste(c), g = c.getContext('2d'), W = c.width, H = c.height; g.clearRect(0, 0, W, H);
+  if (!histo.length) return; const now = histo[histo.length - 1].t;
+  const x = t => W - ((now - t) / 60) * W;
+  if (o.episodes) { for (let i = 0; i < histo.length; i++) { const p = histo[i]; if (!p.ep) continue; g.fillStyle = p.al ? 'rgba(217,67,58,0.30)' : 'rgba(217,67,58,0.14)'; g.fillRect(x(p.t) - W / 240, 0, W / 240 + 1, H); } }
+  for (const s of series) { const vals = histo.map(s.v).filter(v => v != null); if (!vals.length) continue;
+    const hi = Math.max(...vals, s.min ?? 0, s.ligne ?? 0) * 1.1 || 1, y = v => H - (v / hi) * (H - 14 * k) - 6 * k;
+    if (s.ligne != null) { g.setLineDash([8 * k, 6 * k]); g.strokeStyle = '#fbbc04'; g.lineWidth = 2 * k; g.beginPath(); g.moveTo(0, y(s.ligne)); g.lineTo(W, y(s.ligne)); g.stroke(); g.setLineDash([]); }
+    g.strokeStyle = s.couleur; g.lineWidth = (s.epais ? 2.6 : 1.5) * k; g.beginPath(); let on = false;
+    for (const p of histo) { const v = s.v(p); if (v == null) { on = false; continue; } on ? g.lineTo(x(p.t), y(v)) : g.moveTo(x(p.t), y(v)); on = true; } g.stroke();
+    if (s.echelle) { g.fillStyle = '#9aa0a6'; g.font = `${12 * k}px system-ui`; g.fillText(hi.toFixed(0) + ' %', 6 * k, 14 * k); } }
+}
+function dessine() {
+  if (!etat) return;
+  const ids = etat.cartes.map(c => c.id), decide = etat.decide;
+  trace($('courbe'), [...ids.filter(id => id !== decide).map(id => ({ v: p => p.c[id], couleur: COULEURS[id] || '#9aa0a6' })),
+    { v: p => p.idx, couleur: decide ? COULEURS[decide] : '#8ab4f8', epais: true, ligne: etat.seuil, min: etat.seuil * 2, echelle: true }], { episodes: true });
+  $('legende').innerHTML = (decide ? `<b style="color:${COULEURS[decide]}">▬ ${NOMS[decide] || 'ESP ' + decide}</b> — décide de l'état` : '<b style="color:#8ab4f8">▬ décision sur plusieurs capteurs</b>')
+    + ids.filter(id => id !== decide).map(id => ` · <b style="color:${COULEURS[id] || '#9aa0a6'}">─ ${NOMS[id] || 'ESP ' + id}</b>`).join('') + ' · <span style="color:#fbbc04">pointillés : seuil</span> · zones rouges : agitation, plus foncé : alerte';
+  trace($('courbe-cam'), [{ v: p => p.idx, couleur: '#8ab4f8', epais: true }, { v: p => p.cam, couleur: '#f6a04d', epais: true }]);
+  if ($('o-plan').classList.contains('on') && !glisse) planDessine();
+}
+addEventListener('resize', dessine);
+
+// ---- voix : le service décide et fait parler GPT-Live ; cette page joue le son au fil de l'eau ----------------
+let ctxAudio = null, prochain = 0, fluxCourant = null, sources = [], sortie = null, renfort = null, analyse = null, parleJusqua = 0;
+// Volume de chaque palier. Le palier ferme est joué nettement plus fort : GPT-Live rend toutes ses phrases au même
+// niveau (mesuré le 4 déc. 2026), c'est donc ici que la voix ferme prend sa force, avec un limiteur pour ne pas saturer.
+const voixVues = [], GAIN = { 1: 0.35, 2: 0.9, 3: 1.45 }, NOMS_PALIERS = ["", "chuchoté", "voix normale", "voix ferme"];
+const TTS = { 1: { volume: 0.18, rate: 0.8, pitch: 0.7 }, 2: { volume: 0.7, rate: 0.9, pitch: 1 }, 3: { volume: 1, rate: 1, pitch: 0.85 } };
+// Un seul onglet joue le son : si l'interface est ouverte deux fois, la voix ne doit pas sortir en double.
+// Ce rôle revient au premier onglet où le son est autorisé ; un clic sur le témoin le donne à l'onglet où l'on clique.
+let jeJoue = !navigator.locks, sonDemande = false;
+function prendSon(vol) {
+  if (!navigator.locks || (sonDemande && !vol)) return; sonDemande = true;
+  navigator.locks.request("capteur-lit-son", vol ? { steal: true } : {}, () => { jeJoue = true; temoin(); return new Promise(() => {}); })
+    .catch(() => { jeJoue = false; sonDemande = false; tais(); temoin(); if (sonPret()) prendSon(); });   // un autre onglet a repris le son : on se remet dans la file
+}
+const sonPret = () => !!ctxAudio && ctxAudio.state === "running";
+function voixPC(palier, texte) { if (!jeJoue) return; try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(texte); u.lang = "fr-FR"; Object.assign(u, TTS[palier]); speechSynthesis.speak(u); } catch {} }
+function audio() {
+  if (!ctxAudio) {
+    ctxAudio = new AudioContext({ sampleRate: 24000 });
+    analyse = ctxAudio.createAnalyser(); analyse.fftSize = 1024; analyse.connect(ctxAudio.destination); sortie = analyse;
+    renfort = ctxAudio.createDynamicsCompressor(); renfort.threshold.value = -6; renfort.knee.value = 6; renfort.ratio.value = 12; renfort.attack.value = 0.003; renfort.release.value = 0.15; renfort.connect(analyse);
+    ctxAudio.onstatechange = () => { if (sonPret()) prendSon(); temoin(); };
+  }
+  if (ctxAudio.state === "suspended") ctxAudio.resume().catch(() => {});
+  if (sonPret()) prendSon();
+  return ctxAudio;
+}
+function tais() { for (const x of sources) { try { x.stop(); } catch {} } sources = []; prochain = 0; }
+const voixListe = () => { $("voix-journal").innerHTML = voixVues.slice(0, 5).map(x => `<li>${x}</li>`).join(""); };
+// ---- témoin du son, dans le bandeau du haut : visible depuis tous les onglets de l'interface ----
+function temoin() {
+  const parle = !!fluxCourant && performance.now() < parleJusqua, t = $("son-temoin"), palier = parle ? fluxCourant.palier : 0;
+  let texte, classe = "";
+  if (parle && jeJoue && sonPret()) { texte = `🔊 LA VOIX PARLE · ${NOMS_PALIERS[palier]}`; classe = "parle" + (palier === 3 ? " ferme" : ""); }
+  else if (parle && sonAilleurs) { texte = `🔊 La voix parle · ${NOMS_PALIERS[palier]} · son joué par un autre onglet`; classe = "parle ailleurs"; }
+  else if (parle) { texte = "🔇 La voix parle mais aucun onglet ne joue le son : clique ici"; classe = "bloque"; }
+  else if (jeJoue && sonPret()) texte = "🔈 Son prêt : la voix sortira de cet onglet";
+  else if (sonAilleurs) texte = "🔈 Son joué par un autre onglet · clique pour le jouer ici";
+  else { texte = "🔇 Son bloqué sur cet onglet : clique ici"; classe = "bloque"; }
+  $("son-texte").textContent = texte; t.className = classe;
+  if (!parle) $("son-niveau").firstElementChild.style.width = "0";
+  return parle;
+}
+// Un autre onglet tient-il le son ? (demandé au navigateur chaque seconde)
+let sonAilleurs = false, boucleNiveau = false;
+async function quiJoue() { try { const q = await navigator.locks.query(); sonAilleurs = !jeJoue && q.held.some(l => l.name === "capteur-lit-son"); } catch {} temoin(); }
+setInterval(quiJoue, 1000);
+function niveau() {                                                          // barre de niveau : le son qui sort vraiment de cet onglet
+  if (!temoin()) { boucleNiveau = false; return; }
+  if (jeJoue && analyse) { const d = new Float32Array(analyse.fftSize); analyse.getFloatTimeDomainData(d); let s = 0; for (const v of d) s += v * v;
+    $("son-niveau").firstElementChild.style.width = Math.min(100, Math.round(Math.sqrt(s / d.length) * 420)) + "%"; }
+  requestAnimationFrame(niveau);
+}
+function joueVoix(m) {                                                       // une phrase commence : la précédente se tait
+  tais(); try { speechSynthesis.cancel(); } catch {} fluxCourant = { ...m, recus: 0, fin: 0 }; audio();
+  parleJusqua = performance.now() + 6000; if (!boucleNiveau) { boucleNiveau = true; niveau(); }   // allumé dès l'annonce, le temps que le premier mot arrive
+  voixVues.unshift(`${new Date().toLocaleTimeString("fr-FR")} — palier ${m.palier} (${NOMS_PALIERS[m.palier]}), voix « ${m.voix} »`); voixListe();
+}
+function joueMorceau(m) {                                                    // un morceau de son : on le met bout à bout avec le précédent
+  if (!fluxCourant || m.flux !== fluxCourant.flux) return; fluxCourant.recus++;
+  const octets = Math.floor(m.pcm.length * 3 / 4), maintenant = performance.now();
+  fluxCourant.fin = Math.max(fluxCourant.fin, maintenant + 60) + octets / 2 / 24000 * 1000; parleJusqua = fluxCourant.fin + 250;   // fin estimée de la phrase, même si un autre onglet joue le son
+  if (!jeJoue) return;                                                       // un autre onglet de cette interface joue déjà le son
+  const ctx = audio(), bin = atob(m.pcm), n = bin.length >> 1, buf = ctx.createBuffer(1, n, 24000), ch = buf.getChannelData(0);
+  for (let i = 0; i < n; i++) { let v = bin.charCodeAt(2 * i) | (bin.charCodeAt(2 * i + 1) << 8); if (v >= 32768) v -= 65536; ch[i] = v / 32768; }
+  const src = ctx.createBufferSource(), gain = ctx.createGain(); src.buffer = buf; gain.gain.value = GAIN[fluxCourant.palier] || 1; src.connect(gain); gain.connect(fluxCourant.palier === 3 ? renfort : sortie);
+  const t = Math.max(ctx.currentTime + 0.06, prochain); src.start(t); prochain = t + buf.duration; sources.push(src); if (sources.length > 400) sources.shift();
+}
+function finVoix(m) {
+  if (!fluxCourant || m.flux !== fluxCourant.flux) return;
+  if (!fluxCourant.recus) parleJusqua = m.ok ? 0 : performance.now() + 5000;  // voix de secours de l'ordinateur : durée estimée
+  if (!m.ok && !fluxCourant.recus) { voixPC(fluxCourant.palier, fluxCourant.texte); voixVues[0] += " — GPT-Live indisponible : voix de l'ordinateur en secours"; voixListe(); }
+  $("voix-etat").textContent = m.ok ? `Dernière phrase : ${fmt(m.secondes)} s de voix GPT-Live « ${fluxCourant.voix} ».` : `GPT-Live n'a pas répondu (${m.erreur}).`;
+}
+$("son-temoin").onclick = () => { audio(); setTimeout(() => { if (sonPret()) prendSon(true); temoin(); }, 250); };
+addEventListener("pointerdown", () => { if (ctxAudio && ctxAudio.state === "suspended") audio(); });
+audio(); setTimeout(temoin, 400);                                            // dès l'ouverture : on sait tout de suite si le son est autorisé ici
+$("voix-on").onchange = () => { audio(); regle({ voix_active: $("voix-on").checked }); };
+$("voix-choix").onchange = () => regle({ voix: $("voix-choix").value }).then(voixEtat);
+for (const n of [1, 2, 3]) $("voix-" + n).onchange = () => regle({ textes: { [n]: $("voix-" + n).value } });
+document.querySelectorAll("[data-ecoute]").forEach(b => b.onclick = () => { audio(); const n = Number(b.dataset.ecoute); api("api/voix/essai", { palier: n, texte: $("voix-" + n).value, voix: $("voix-choix").value }); });
+async function voixEtat() { try { const v = await (await api("api/voix")).json();
+  if (!fluxCourant) $("voix-etat").textContent = !v.cle ? "GPT-Live : clé OpenAI absente. En secours : la voix de l'ordinateur." : (v.erreur ? `GPT-Live : dernière erreur « ${v.erreur} ». En secours : la voix de l'ordinateur.` : `GPT-Live prêt (${v.modele}, voix « ${v.voix} »). La session s'ouvre à la demande.`); } catch {} }
+voixEtat(); setInterval(voixEtat, 8000);
+
+// ---- clé OpenAI : déposée ou supprimée ici, gardée sur l'ordinateur du service, jamais réaffichée -------------
+function cleAffiche(d, message) {
+  $("cle-etat").textContent = message || (d.presente ? (d.ou === "fichier" ? "Une clé est enregistrée sur cet ordinateur. Elle n'est jamais affichée." : "Une clé est fournie par un réglage de cet ordinateur (variable OPENAI_API_KEY).") : "Aucune clé : la voix de l'ordinateur parle à la place de GPT-Live.");
+  $("cle-etat").style.color = d.presente ? "var(--mut)" : "#ffb38a"; $("cle-supprimer").disabled = d.ou !== "fichier";
+}
+async function cleLit() { try { cleAffiche(await (await api("api/cle")).json()); } catch {} }
+$("cle-garder").onclick = async () => {
+  const valeur = $("cle-champ").value.trim(); if (!valeur) { $("cle-etat").textContent = "Colle d'abord la clé dans la case."; return; }
+  $("cle-garder").disabled = true; $("cle-etat").textContent = "Vérification auprès d'OpenAI…";
+  try { const d = await (await api("api/cle", { cle: valeur })).json(); if (d.ok) { $("cle-champ").value = ""; cleAffiche(d, d.message); voixEtat(); } else { $("cle-etat").textContent = d.message; $("cle-etat").style.color = "#ff9b90"; } }
+  catch { $("cle-etat").textContent = "Service injoignable : la clé n'a pas été enregistrée."; }
+  $("cle-garder").disabled = false;
+};
+$("cle-supprimer").onclick = async () => {
+  if ($("cle-supprimer").dataset.sur !== "1") { $("cle-supprimer").dataset.sur = "1"; $("cle-supprimer").textContent = "Confirmer la suppression"; setTimeout(() => { $("cle-supprimer").dataset.sur = ""; $("cle-supprimer").textContent = "Supprimer la clé"; }, 4000); return; }
+  $("cle-supprimer").dataset.sur = ""; $("cle-supprimer").textContent = "Supprimer la clé";
+  try { const d = await (await api("api/cle/supprimer", {})).json(); cleAffiche(d, d.message); voixEtat(); } catch { $("cle-etat").textContent = "Service injoignable : rien n'a été supprimé."; }
+};
+cleLit();
+
+// ---- capteur : réglage du Wi-Fi et installation du programme, par le câble USB -------------------------------
+function capteurEtat(texte, fond) { $("c-etat").textContent = texte; $("c-etat").style.background = fond || "var(--line)"; }
+async function capteurLit(garde) {
+  try { const rep = await api("api/carte"), d = await rep.json();
+    if (!rep.ok) { capteurEtat(d.erreur || "Réglage indisponible", "var(--agit)"); return; }
+    $("c-port").innerHTML = d.ports.map(p => `<option value="${p.port}">${p.nom}</option>`).join("") || "<option value=\"\">aucun capteur branché</option>";
+    if (!garde) { $("c-ssid").value = d.wifi.ssid; $("c-adresse").value = d.wifi.adresse; $("c-emetteur").value = d.wifi.emetteur; }
+    capteurEtat(d.ports.length ? "Capteur branché : prêt à être réglé" : "Aucun capteur branché en USB", d.ports.length ? "var(--line)" : "var(--agit)");
+  } catch { capteurEtat("Service injoignable", "var(--al)"); }
+}
+async function capteurAgit(chemin, corps, enCours, reussi) {
+  for (const id of ["c-regler", "c-installer", "c-relire"]) $(id).disabled = true;
+  capteurEtat(enCours, "var(--agit)"); $("c-sortie").textContent = "";
+  try { const d = await (await api(chemin, corps)).json(); $("c-sortie").textContent = d.sortie || ""; capteurEtat(d.ok ? reussi : "Échec : lis le détail ci-dessous", d.ok ? "var(--ok)" : "var(--al)"); }
+  catch { capteurEtat("Service injoignable", "var(--al)"); }
+  for (const id of ["c-regler", "c-installer", "c-relire"]) $(id).disabled = false;
+}
+$("c-relire").onclick = () => capteurLit(false);
+$("c-regler").onclick = () => capteurAgit("api/carte/regler", { port: $("c-port").value, ssid: $("c-ssid").value, mot_de_passe: $("c-mdp").value, adresse: $("c-adresse").value, emetteur: $("c-emetteur").value, numero: 2 },
+  "Enregistrement en cours… (20 secondes)", "Wi-Fi enregistré : le capteur redémarre et se reconnecte");
+$("c-installer").onclick = () => capteurAgit("api/carte/installer", { port: $("c-port").value }, "Installation du programme… (une minute)", "Programme installé : enregistre maintenant le Wi-Fi");
+document.querySelector("nav button[data-o=capteur]").addEventListener("click", () => capteurLit(true));
+capteurLit(false);
+
+// ---- caméra : témoin, tout est calculé dans cette page ----------------------------------------------------
+const CW = 64, CH = 48;
+const cam = { on: false, prec: null, somme: 0, n: 0, fenetre: [], dernier: null, cv: document.createElement('canvas') };
+cam.cv.width = CW; cam.cv.height = CH; const camCtx = cam.cv.getContext('2d', { willReadFrequently: true });
+setInterval(() => {
+  if (!cam.on || $('vid').readyState < 2) return;
+  camCtx.drawImage($('vid'), 0, 0, CW, CH); const d = camCtx.getImageData(0, 0, CW, CH).data, g = new Float32Array(CW * CH);
+  for (let i = 0; i < g.length; i++) g[i] = 0.299 * d[4 * i] + 0.587 * d[4 * i + 1] + 0.114 * d[4 * i + 2];
+  if (cam.prec) { let s = 0; for (let i = 0; i < g.length; i++) s += Math.abs(g[i] - cam.prec[i]); cam.fenetre.push(100 * s / g.length / 255); if (cam.fenetre.length > 10) cam.fenetre.shift(); cam.dernier = cam.fenetre.reduce((a, b) => a + b, 0) / cam.fenetre.length; }
+  cam.prec = g;
+}, 100);
+$('cam-btn').onclick = async () => {
+  if (cam.on) { $('vid').srcObject?.getTracks().forEach(t => t.stop()); $('vid').srcObject = null; cam.on = false; cam.prec = null; cam.dernier = null; cam.fenetre = []; }
+  else { try { $('vid').srcObject = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 }, audio: false }); await $('vid').play(); cam.on = true; } catch (e) { $('cam-msg').textContent = 'Webcam refusée ou indisponible : ' + e.message; } }
+  $('cam-btn').textContent = cam.on ? 'Couper la webcam' : 'Activer la webcam';
+};
+setInterval(() => {
+  $('cam-mouv').textContent = cam.on ? fmt(cam.dernier, 2, ' %') : 'webcam éteinte';
+  const a = histo.filter(p => p.idx != null && p.cam != null); let r = null;
+  if (a.length >= 40) { const mx = a.reduce((s, p) => s + p.idx, 0) / a.length, my = a.reduce((s, p) => s + p.cam, 0) / a.length; let c = 0, vx = 0, vy = 0;
+    for (const p of a) { c += (p.idx - mx) * (p.cam - my); vx += (p.idx - mx) ** 2; vy += (p.cam - my) ** 2; } r = vx && vy ? c / Math.sqrt(vx * vy) : null; }
+  $('cam-accord').textContent = r == null ? '—' : fmt(r, 2);
+}, 1000);
+
+// ---- plan de la pièce --------------------------------------------------------------------------------------
+// Positions en mètres : x depuis le mur de gauche, y depuis le mur du haut. Repris du croquis du 4 déc. : pièce en L,
+// porte en bas, table à droite avec le PC et l'ESP 2, téléphone à gauche au milieu, ESP 1 en haut à gauche.
+const PLAN_DEFAUT = { l: 2.8, h: 4.3, contour: [[0, 0], [2.8, 0], [2.8, 4.3], [1.05, 4.3], [1.05, 2.55], [0, 2.55]], objets: {
+  table: { x: 2.08, y: 1.7, w: 0.72, h: 1.75, nom: 'table', decor: true }, porte: { x: 1.4, y: 4.24, w: 0.92, h: 0.12, nom: 'porte', decor: true, battant: true },
+  lit: { x: 1.5, y: 2.7, nom: 'lit', zone: true },
+  pc: { x: 2.52, y: 2.6, nom: 'PC' }, esp2: { x: 2.52, y: 3.15, nom: 'capteur' }, tel: { x: 0.5, y: 2.25, nom: 'téléphone' } } };
+const ECOUTE = { 2: 'tel' };                                                // montage simplifié : un seul capteur (l'ESP 2), qui écoute le téléphone
+let plan = JSON.parse(JSON.stringify(PLAN_DEFAUT)), glisse = null;
+api('api/plan').then(r => r.json()).then(p => { if (p && p.objets) { plan = p; } $('plan-l').value = plan.l; $('plan-h').value = plan.h; planDessine(); });
+const planGarde = () => api('api/plan', plan);
+function planDessine() {
+  const U = 100, L = plan.l * U, H = plan.h * U, o = plan.objets, M = 45;
+  $('plan').setAttribute('viewBox', `${-M} ${-M} ${L + 2 * M} ${H + 2 * M}`);
+  const contour = (plan.contour || [[0, 0], [plan.l, 0], [plan.l, plan.h], [0, plan.h]]).map(p => `${p[0] * U},${p[1] * U}`).join(' ');
+  let s = `<defs><clipPath id="forme"><polygon points="${contour}"/></clipPath></defs><polygon points="${contour}" fill="#181b22"/><g clip-path="url(#forme)">`;
+  for (let x = 1; x < plan.l; x++) s += `<line x1="${x * U}" y1="0" x2="${x * U}" y2="${H}" stroke="#262a33" stroke-width="1.5"/>`;
+  for (let y = 1; y < plan.h; y++) s += `<line x1="0" y1="${y * U}" x2="${L}" y2="${y * U}" stroke="#262a33" stroke-width="1.5"/>`;
+  s += `</g><polygon points="${contour}" fill="none" stroke="#6b7280" stroke-width="5" stroke-linejoin="round"/>`;
+  for (const [id, d] of Object.entries(o)) { if (!d.decor) continue; const cx = (d.x + d.w / 2) * U, cy = (d.y + d.h / 2) * U;
+    const arc = d.battant ? `<path d="M ${d.x * U} ${cy} L ${d.x * U} ${cy - d.w * U} A ${d.w * U} ${d.w * U} 0 0 1 ${(d.x + d.w) * U} ${cy}" fill="none" stroke="#8a6a45" stroke-width="2.5"/>` : '';
+    s += `<g data-id="${id}" style="cursor:grab">${arc}<rect x="${d.x * U}" y="${d.y * U}" width="${d.w * U}" height="${d.h * U}" rx="4" fill="${id === 'porte' ? '#8a6a45' : '#2a2f3a'}" stroke="#4a5060" stroke-width="2"/><text x="${cx}" y="${id === 'porte' ? cy + 30 : (d.h > d.w * 1.4 ? d.y * U + 22 : cy + 5)}" text-anchor="middle" font-size="15" fill="#9aa0a6">${d.nom}</text></g>`; }
+  for (const [id, d] of Object.entries(o)) { if (!d.zone) continue;
+    s += `<g data-id="${id}" style="cursor:grab"><circle cx="${d.x * U}" cy="${d.y * U}" r="42" fill="rgba(138,180,248,0.10)" stroke="#8ab4f8" stroke-width="2" stroke-dasharray="7 6"/><text x="${d.x * U}" y="${d.y * U + 5}" text-anchor="middle" font-size="14" fill="#8ab4f8">${d.nom}</text></g>`; }
+  const infos = [];
+  for (const [id, cible] of Object.entries(ECOUTE)) { const a = o['esp' + id], b = o[cible]; if (!a || !b) continue;
+    const c = etat?.cartes.find(x => x.id === Number(id)), vif = !!c && c.vif && c.indice != null;
+    const seuil = etat && etat.decide === Number(id) ? etat.seuil : Math.max(4, 2.5 * (c?.plancher ?? 4)), r = vif ? Math.min(3, c.indice / seuil) : 0, coul = COULEURS[id];
+    const x1 = a.x * U, y1 = a.y * U, x2 = b.x * U, y2 = b.y * U;
+    s += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${coul}" stroke-opacity="${(0.10 + 0.10 * Math.min(1.5, r)).toFixed(2)}" stroke-width="60" stroke-linecap="round" pointer-events="none"/>`
+      + `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${coul}" stroke-width="${(3 + 5 * r).toFixed(1)}" stroke-opacity="${vif ? 0.85 : 0.35}"${vif ? '' : ' stroke-dasharray="10 8"'} pointer-events="none"/>`
+      + `<text x="${(x1 + x2) / 2}" y="${(y1 + y2) / 2 - 12}" text-anchor="middle" font-size="16" font-weight="600" fill="${coul}" stroke="#0f1115" stroke-width="4" paint-order="stroke" pointer-events="none">${vif ? fmt(c.indice, 1, ' %') : 'pas de mesure'}${r >= 1 ? ' — ça bouge' : ''}</text>`;
+    infos.push(`${a.nom} ↔ ${o[cible].nom} : ${fmt(Math.hypot(a.x - b.x, a.y - b.y))} m`); }
+  const appareil = (id, forme, coul) => { const d = o[id]; if (!d) return ''; const x = d.x * U, y = d.y * U;
+    return `<g data-id="${id}" style="cursor:grab">${forme(x, y)}<text x="${x}" y="${y - 20}" text-anchor="middle" font-size="16" font-weight="700" fill="${coul}" stroke="#0f1115" stroke-width="4" paint-order="stroke">${d.nom}</text></g>`; };
+  s += appareil('pc', (x, y) => `<rect x="${x - 19}" y="${y - 13}" width="38" height="26" rx="4" fill="#5f6368" stroke="#e8eaed" stroke-width="2"/>`, '#e8eaed')
+    + appareil('tel', (x, y) => `<rect x="${x - 9}" y="${y - 15}" width="18" height="30" rx="4" fill="#fbbc04" stroke="#0f1115" stroke-width="2"/>`, '#fbbc04')
+    + appareil('esp2', (x, y) => `<circle cx="${x}" cy="${y}" r="14" fill="${COULEURS[2]}" stroke="#0f1115" stroke-width="3"/>`, COULEURS[2]);
+  $('plan').innerHTML = s; $('plan-info').textContent = infos.join(' · ');
+}
+const planPoint = e => { const p = $('plan').createSVGPoint(); p.x = e.clientX; p.y = e.clientY; const m = p.matrixTransform($('plan').getScreenCTM().inverse()); return { x: m.x / 100, y: m.y / 100 }; };
+$('plan').addEventListener('pointerdown', e => { const g = e.target.closest ? e.target.closest('[data-id]') : null; if (!g) return; const d = plan.objets[g.dataset.id], p = planPoint(e); glisse = { id: g.dataset.id, dx: p.x - d.x, dy: p.y - d.y }; $('plan').setPointerCapture(e.pointerId); e.preventDefault(); });
+$('plan').addEventListener('pointermove', e => { if (!glisse) return; const p = planPoint(e), d = plan.objets[glisse.id], pas = v => Math.round(v * 20) / 20;
+  d.x = pas(Math.max(-0.3, Math.min(plan.l + 0.3 - (d.w || 0), p.x - glisse.dx))); d.y = pas(Math.max(-0.3, Math.min(plan.h + 0.3 - (d.h || 0), p.y - glisse.dy))); planDessine(); });
+const lache = () => { if (glisse) { glisse = null; planGarde(); } };
+$('plan').addEventListener('pointerup', lache); $('plan').addEventListener('pointercancel', lache);
+function etire(axe, v) { if (!(v >= 1 && v <= 20)) return; const k = axe === 'x' ? 'l' : 'h', f = v / plan[k], i = axe === 'x' ? 0 : 1, a2 = n => Math.round(n * 100) / 100;
+  if (plan.contour) plan.contour = plan.contour.map(p => { const n = [...p]; n[i] = a2(n[i] * f); return n; });
+  for (const d of Object.values(plan.objets)) { d[axe] = a2(d[axe] * f); const t = axe === 'x' ? 'w' : 'h'; if (d[t]) d[t] = a2(d[t] * f); } plan[k] = v; planGarde(); planDessine(); }
+$('plan-l').onchange = () => etire('x', Number($('plan-l').value)); $('plan-h').onchange = () => etire('y', Number($('plan-h').value));
+$('plan-raz').onclick = () => { plan = JSON.parse(JSON.stringify(PLAN_DEFAUT)); $('plan-l').value = plan.l; $('plan-h').value = plan.h; planGarde(); planDessine(); };
+</script>
+</body>
+</html>

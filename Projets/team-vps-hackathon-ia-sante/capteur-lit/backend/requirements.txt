@@ -1,0 +1,7 @@
+starlette>=0.40
+uvicorn>=0.30
+websockets>=14
+# Onglet « Capteur » (réglage de la carte par USB)
+pyserial>=3.5
+esptool>=5.0
+esp-idf-nvs-partition-gen>=0.1

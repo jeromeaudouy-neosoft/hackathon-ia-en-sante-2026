@@ -1,0 +1,46 @@
+{
+  "name": "Hackathon IA Sant\u00e9",
+  "dockerComposeFile": "../compose.yaml",
+  "service": "dev",
+  "workspaceFolder": "/app/hackathon-ia-sante",
+  "runServices": ["dockerproxy"],
+  "customizations": {
+    "jetbrains": {
+      "plugins": [
+        "com.intellij.air"
+      ],
+      "settings": {
+        "com.intellij:app:HttpConfigurable.use_proxy_pac": true,
+        "org.jetbrains.plugins.github:app:GithubSettings.clone_git_using_ssh": true,
+        "Git4Idea:app:Git-Application-Settings.use_credential_helper": true,
+        "com.intellij:app:BaseRefactoringSettings.safe_delete_when_delete": false,
+        "com.intellij:app:BaseRefactoringSettings.move_search_for_references_for_file": false
+      }
+    }
+  },
+  "remoteUser": "vps",
+  "remoteEnv": {
+    "CLAUDE_CONFIG_DIR": "/home/vps/.ai/claude",
+    "VIBE_HOME": "/home/vps/.ai/vibe",
+    "OBSIDIAN_VAULT_PATH": "${containerWorkspaceFolder}/docs/vault",
+    "OBSIDIAN_ENV_FILE": "/home/vps/.ai/common/obsidian-second-brain/.env",
+    "OSB_WORKSPACE": "${containerWorkspaceFolder}",
+    "OSB_VAULT_OWNER": "VPS (Veille Prevention et Soin)",
+    "OSB_CREW_AGENTS": "claude vibe",
+    "CREW_DIR": "${containerWorkspaceFolder}/docs/vault/wiki/team",
+    "PATH": "/home/vps/.local/bin:${containerEnv:PATH}"
+  },
+  "mounts": [
+    "source=${localWorkspaceFolder}/.ai,target=/home/vps/.ai,type=bind",
+    "source=hackathon-ia-sante-ide,target=/.jbdevcontainer,type=volume",
+    "source=hackathon-ia-sante-ide-prefs,target=/home/vps/.java/.userPrefs,type=volume"
+  ],
+  "features": {
+    "ghcr.io/devcontainers/features/git:1": {},
+    "ghcr.io/devcontainers/features/github-cli:1": {}
+  },
+  "initializeCommand": "bash .devcontainer/initialize.sh",
+  "waitFor": "onCreateCommand",
+  "postCreateCommand": "bash .devcontainer/post_create.sh",
+  "postStartCommand": "bash .devcontainer/post_start.sh"
+}

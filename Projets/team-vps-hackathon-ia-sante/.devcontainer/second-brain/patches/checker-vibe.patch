@@ -1,0 +1,103 @@
+Local patch checker-vibe for v0.20.0-16-gf79c64f, saved 2026-11-05T13:39Z by install.sh --save-patch.
+
+diff --git a/hooks/validate-ai-first.sh b/hooks/validate-ai-first.sh
+index 797a8ec..70e5adc 100755
+--- a/hooks/validate-ai-first.sh
++++ b/hooks/validate-ai-first.sh
+@@ -55,6 +55,12 @@
+ emit_ai_first_warning() {
+   local msg="$1"
+   printf '%s\n' "$msg" >&2
++  # Mistral Vibe (a post_tool hook in $VIBE_HOME/hooks.toml) appends
++  # hook_specific_output.additional_context to the tool result the model reads.
++  if [[ "${HOOK_HOST:-claude}" == vibe ]]; then
++    jq -n --arg msg "$msg" '{hook_specific_output: {additional_context: $msg}}'
++    exit 0
++  fi
+   jq -n --arg msg "$msg" '{
+     systemMessage: $msg,
+     decision: "block",
+@@ -153,6 +159,11 @@ path_key() {
+ }
+ 
+ INPUT=$(cat)
++# Mistral Vibe's post_tool payload names its event "post_tool"; its file tools
++# (file_system.write_file, file_system.edit) carry tool_input.file_path like
++# Claude's. Every other Vibe tool (bash, search, ...) fires the same hook.
++HOOK_HOST=claude
++[[ "$(printf '%s' "$INPUT" | jq -r '.hook_event_name // ""' 2>/dev/null)" == post_tool ]] && HOOK_HOST=vibe
+ 
+ # Write/Edit: tool_input.file_path. VS Code create_file: tool_input.filePath.
+ # NotebookEdit: tool_input.notebook_path - an .ipynb, so the .md gate below
+@@ -177,6 +188,8 @@ FILE=$(printf '%s' "$INPUT" | jq -r '
+ if [[ -z "$FILE" ]]; then
+   TOOL=$(printf '%s' "$INPUT" | jq -r '.tool_name // ""' 2>/dev/null)
+   [[ -z "$TOOL" ]] && exit 0
++  # Vibe's hook fires on every tool, so a call without a path wrote no file.
++  [[ "$HOOK_HOST" == vibe ]] && exit 0
+   # Top-level scalar keys count too: a host that puts file_path beside
+   # tool_name instead of inside tool_input should see that key named here,
+   # not "none" (#171).
+diff --git a/tests/test_validate_hook_vibe.py b/tests/test_validate_hook_vibe.py
+new file mode 100644
+index 0000000..acd7d15
+--- /dev/null
++++ b/tests/test_validate_hook_vibe.py
+@@ -0,0 +1,57 @@
++"""The write-time hook also runs as a Mistral Vibe post_tool hook.
++
++Vibe's hook fires after every tool call with a payload whose
++hook_event_name is "post_tool"; its file tools (file_system.write_file,
++file_system.edit) carry tool_input.file_path. A warning reaches Vibe's model
++only as hook_specific_output.additional_context, and a tool call that names no
++file (a shell command, a search) must stay silent rather than report drift.
++"""
++
++from __future__ import annotations
++
++import json
++import os
++import subprocess
++from pathlib import Path
++
++import pytest
++from _bash import BASH
++
++REPO_ROOT = Path(__file__).resolve().parents[1]
++HOOK = REPO_ROOT / "hooks/validate-ai-first.sh"
++
++
++def run(vault: Path, payload: dict) -> subprocess.CompletedProcess:
++    env = dict(os.environ, OBSIDIAN_VAULT_PATH=str(vault), OBSIDIAN_ENV_FILE=str(vault / "none.env"))
++    env.pop("AI_FIRST_SKIP_CHECKS", None)
++    env.pop("AI_FIRST_PATH_SKIP_CHECKS", None)
++    return subprocess.run([BASH, str(HOOK)], input=json.dumps(payload), env=env, capture_output=True, text=True)
++
++
++def vibe(tool: str, tool_input: dict) -> dict:
++    return {"hook_event_name": "post_tool", "session_id": "s", "tool_name": tool,
++            "tool_input": tool_input, "tool_status": "success"}
++
++
++@pytest.mark.parametrize("tool", ["file_system.write_file", "file_system.edit"])
++def test_a_vibe_file_tool_gets_the_warning_in_vibes_format(tmp_path, tool):
++    note = tmp_path / "Ideas" / "n.md"
++    note.parent.mkdir()
++    note.write_text("# A note\n", encoding="utf-8")
++    result = run(tmp_path, vibe(tool, {"file_path": str(note)}))
++    assert result.returncode == 0, result.stderr
++    out = json.loads(result.stdout)
++    assert set(out) == {"hook_specific_output"}
++    assert "no frontmatter" in out["hook_specific_output"]["additional_context"]
++
++
++def test_a_vibe_tool_without_a_file_stays_silent(tmp_path):
++    result = run(tmp_path, vibe("file_system.bash", {"command": "ls", "timeout": 120}))
++    assert (result.returncode, result.stdout) == (0, "")
++
++
++def test_claude_keeps_its_own_format(tmp_path):
++    note = tmp_path / "n.md"
++    note.write_text("# A note\n", encoding="utf-8")
++    result = run(tmp_path, {"tool_name": "Write", "tool_input": {"file_path": str(note)}})
++    assert "systemMessage" in json.loads(result.stdout)

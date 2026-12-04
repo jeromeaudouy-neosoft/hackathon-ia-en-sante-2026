@@ -1,0 +1,345 @@
+@import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap");
+
+.api-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px;
+  margin: 20px 0;
+  border: 1px solid #f0d4cd;
+  border-radius: 9px;
+  background: #fff5f2;
+  color: #a55044;
+  font-size: 11px;
+  line-height: 1.5;
+}
+.api-error strong {
+  display: block;
+  margin-bottom: 3px;
+}
+.api-error p {
+  margin: 0;
+}
+.api-error button {
+  margin-left: auto;
+  padding: 6px 9px;
+  border: 1px solid #e8c9c1;
+  border-radius: 6px;
+  background: #fff;
+  color: #a55044;
+  font-size: 9px;
+}
+.screen-loading {
+  display: grid;
+  min-height: 55vh;
+  place-items: center;
+  color: #7e8d83;
+  font-size: 12px;
+}
+.assessment-badge {
+  display: inline-block;
+  margin-top: 5px;
+  color: #718a78;
+  font-size: 8px;
+  line-height: 1.35;
+}
+.assessment-badge.due {
+  color: #b76b51;
+  font-weight: 600;
+}
+.row-action.evaluate {
+  border-color: #dce9df;
+  color: #557961;
+}
+.modal-wide {
+  width: min(100%, 760px);
+}
+.assessment-intro {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 9px;
+  margin-bottom: 15px;
+  color: #829087;
+  font-size: 9px;
+}
+.assessment-type-pill {
+  padding: 5px 8px;
+  border-radius: 6px;
+  background: #edf4ee;
+  color: #557961;
+  font-size: 8px;
+  font-weight: 700;
+}
+.fall-explainer {
+  padding: 12px 13px;
+  margin: 6px 0 15px;
+  border: 1px solid #e4ede5;
+  border-radius: 8px;
+  background: #f2f7f2;
+}
+.fall-explainer strong {
+  color: #526b59;
+  font-size: 10px;
+}
+.fall-explainer p {
+  margin: 5px 0 0;
+  color: #77877b;
+  font-size: 10px;
+  line-height: 1.55;
+}
+.assessment-question {
+  min-width: 0;
+  padding: 11px 0;
+  margin: 0;
+  border: 0;
+  border-bottom: 1px solid #f0f2ef;
+}
+.assessment-question legend {
+  width: 100%;
+  padding: 0;
+  margin-bottom: 8px;
+  color: #62736a;
+  font-size: 9px;
+  font-weight: 700;
+}
+.choice-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.choice-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 27px;
+  padding: 5px 8px;
+  border: 1px solid #e9eee9;
+  border-radius: 6px;
+  color: #78867d;
+  cursor: pointer;
+  font-size: 8px;
+}
+.choice-option:has(input:checked) {
+  border-color: #cbdccf;
+  background: #f0f6f1;
+  color: #436a50;
+}
+.choice-option input {
+  width: 12px;
+  height: 12px;
+  margin: 0;
+  accent-color: var(--green);
+}
+.form-section-heading {
+  padding: 16px 0 8px;
+}
+.form-section-heading p:last-child {
+  margin: 5px 0 0;
+  color: #94a097;
+  font-size: 9px;
+  line-height: 1.5;
+}
+.primary-test {
+  display: grid;
+  gap: 7px;
+  padding: 11px 12px;
+  margin-bottom: 8px;
+  border: 1px solid #edf0ec;
+  border-radius: 8px;
+  background: #fbfcfa;
+}
+.primary-test > label {
+  color: #596c60;
+  font-size: 9px;
+  font-weight: 700;
+}
+.test-input-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  color: #859189;
+  font-size: 9px;
+}
+.test-input-line input,
+.test-input-line select,
+.test-dual-input input,
+.test-dual-input select {
+  min-width: 0;
+  height: 31px;
+  padding: 6px 8px;
+  border: 1px solid #e2e9e2;
+  border-radius: 6px;
+  outline: 0;
+  color: #40554a;
+  font-size: 9px;
+}
+.test-input-line input,
+.test-dual-input input {
+  width: 100px;
+}
+.test-input-line select,
+.test-dual-input select {
+  width: 120px;
+  background: #fff;
+}
+.test-dual-input {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  color: #8d9991;
+  font-size: 9px;
+}
+.test-dual-input label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #78867d;
+}
+.primary-test .form-help {
+  margin: 0;
+}
+.additional-tests {
+  margin: 12px 0 16px;
+  border: 1px solid #e9eee9;
+  border-radius: 8px;
+}
+.additional-tests summary {
+  padding: 11px 12px;
+  color: #5f7266;
+  cursor: pointer;
+  font-size: 9px;
+  font-weight: 700;
+}
+.additional-tests summary span {
+  display: block;
+  margin-top: 4px;
+  color: #9aa59e;
+  font-size: 8px;
+  font-weight: 400;
+  line-height: 1.4;
+}
+.optional-test-list {
+  display: grid;
+  gap: 8px;
+  padding: 0 11px 11px;
+}
+.optional-test {
+  display: grid;
+  grid-template-columns: minmax(150px, 0.8fr) minmax(130px, 0.7fr) minmax(140px, 1fr);
+  align-items: center;
+  gap: 8px;
+}
+.optional-test-name {
+  color: #748279;
+  font-size: 8px;
+}
+.optional-test select,
+.optional-test input {
+  width: 100%;
+  min-height: 31px;
+  padding: 5px 7px;
+  border: 1px solid #e6ebe6;
+  border-radius: 6px;
+  outline: 0;
+  background: #fff;
+  color: #78867d;
+  font-size: 8px;
+}
+.assessment-disclaimer {
+  padding: 10px 11px;
+  margin: 12px 0;
+  border-left: 2px solid #d5e5d8;
+  background: #f7faf7;
+  color: #87958a;
+  font-size: 8px;
+  line-height: 1.55;
+}
+.detail-schedule {
+  display: grid;
+  gap: 4px;
+  grid-column: 1/-1;
+  padding: 10px;
+  border-radius: 7px;
+  background: #f2f7f2;
+  color: #56755d;
+  font-size: 9px;
+}
+.detail-schedule.due {
+  background: #fbf1eb;
+  color: #a96750;
+}
+.detail-schedule span {
+  font-size: 8px;
+}
+.detail-assessment-actions {
+  grid-column: 1/-1;
+  justify-content: flex-start;
+}
+.threshold-summary {
+  padding: 11px 12px;
+  border: 1px solid #e9eee9;
+  border-radius: 8px;
+  background: #f7faf7;
+  color: #65796b;
+  font-size: 9px;
+  line-height: 1.5;
+}
+.threshold-summary p {
+  margin: 4px 0 0;
+  color: #87958b;
+  font-size: 8px;
+}
+.assessment-notes {
+  color: #728078;
+  font-size: 9px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+}
+.patient-row .stay-cell {
+  min-width: 0;
+}
+.patient-row .stay-cell > span:not(.cell-label) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 760px) {
+  .patient-row {
+    grid-template-columns: minmax(130px, 1fr) minmax(75px, 0.55fr) auto;
+    gap: 7px;
+    padding: 12px 0;
+  }
+  .patient-row .risk-cell {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .patient-row .room-cell {
+    display: none;
+  }
+  .patient-row .row-actions {
+    grid-column: 1/-1;
+    grid-row: 2;
+    justify-content: flex-end;
+  }
+  .patient-row .stay-cell {
+    display: none;
+  }
+  .patient-row .cell-label {
+    display: block;
+    margin-bottom: 4px;
+  }
+  .risk-tag {
+    display: none;
+  }
+}
+@media (max-width: 480px) {
+  .optional-test {
+    grid-template-columns: 1fr 1fr;
+  }
+  .optional-test-name {
+    grid-column: 1/-1;
+  }
+}

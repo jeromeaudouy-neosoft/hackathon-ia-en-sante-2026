@@ -1,0 +1,129 @@
+# Services of Hackathon IA Santé's dev environment. JetBrains Gateway attaches to
+# `dev` (.devcontainer/devcontainer.json); the project's own services (db, backend,
+# frontend) follow dockerproxy.
+name: hackathon-ia-sante
+
+services:
+  dev:
+    build:
+      context: .devcontainer
+      args:
+        USER_UID: ${HOST_UID:-1000}
+        USER_GID: ${HOST_GID:-1000}
+    user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
+    command: ["sleep", "infinity"]
+    volumes:
+      - .:/app/hackathon-ia-sante
+      # Never the host's docker.sock: the proxy's filtered socket only. The image
+      # links /var/run/docker.sock to it, so the CLI and the IDE's default Docker
+      # connection need no configuration.
+      - dockerproxy-socket:/run/dockerproxy:ro
+    environment:
+      POSTGRES_HOST: db
+      POSTGRES_DB: veille
+      POSTGRES_USER: veille
+      POSTGRES_PASSWORD: veille
+      # What backend/main.py reads when the API runs inside dev (uvicorn main:app)
+      DATABASE_URL: postgresql+psycopg://veille:veille@db:5432/veille
+      FRONTEND_ORIGIN: http://localhost:3000
+    depends_on:
+      dockerproxy:
+        condition: service_started
+      db:
+        condition: service_healthy
+    networks:
+      - default
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  # The only way into Docker: every pattern below is anchored (^...$) by the proxy,
+  # and any method or path not listed is refused. Reads cover what the CLI and the
+  # IDE's Services view need; container archive/export/attach stay closed. The only
+  # writes are lifecycle calls on existing containers, so nothing can be created,
+  # removed, exec'd into or mounted.
+  # The proxy listens on a unix socket in the dockerproxy-socket volume, which only
+  # dev mounts (that mount is the access control; socket-proxy skips its IP check in
+  # this mode). It has no network at all.
+  dockerproxy:
+    image: wollomatic/socket-proxy:1.13.2
+    user: "65534:${DOCKER_GID:-999}"  # nobody, plus the group that owns the host's docker.sock
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges
+    network_mode: none
+    command:
+      - '-proxysocketendpoint=/run/dockerproxy/docker.sock'
+      - '-proxysocketendpointfilemode=0666'  # dev's user differs from the proxy's
+      - '-allowHEAD=(/v1\.[0-9]+)?/_ping'
+      - '-allowGET=(/v1\.[0-9]+)?/(_ping|version|info|events|containers/json|containers/[a-zA-Z0-9_.-]+/(json|logs|top|stats)|images/json|networks|networks/[a-zA-Z0-9_.-]+|volumes|volumes/[a-zA-Z0-9_.-]+)'
+      - '-allowPOST=(/v1\.[0-9]+)?/containers/[a-zA-Z0-9_.-]+/(start|stop|restart|kill)'
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - dockerproxy-socket:/run/dockerproxy
+
+  # ----- Project stack (Veille) -----
+  # Postgres of the application: always on, started with dev (depends_on) so the
+  # backend can be run from the dev container. Development-only credentials.
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: veille
+      POSTGRES_USER: veille
+      POSTGRES_PASSWORD: veille
+    ports:
+      - "5432:5432"
+    volumes:
+      - veille_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U veille -d veille"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    networks:
+      - default
+
+  # Backend and frontend as containers: the full local stack (as on Coolify).
+  # Not started by the dev container; on the Docker host:
+  #   docker compose up -d --build backend frontend
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    environment:
+      DATABASE_URL: postgresql+psycopg://veille:veille@db:5432/veille
+      FRONTEND_ORIGIN: http://localhost:3000
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - default
+
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+      args:
+        # URL seen by the browser, baked in at build time
+        NEXT_PUBLIC_API_URL: http://localhost:8000
+    ports:
+      - "3000:3000"
+    depends_on:
+      - backend
+    networks:
+      - default
+
+networks:
+  default:
+
+volumes:
+  veille_postgres_data:
+  # In memory: the proxy's socket, recreated on every start.
+  dockerproxy-socket:
+    driver_opts:
+      type: tmpfs
+      device: tmpfs
+      o: "size=64k,uid=65534,mode=0755"

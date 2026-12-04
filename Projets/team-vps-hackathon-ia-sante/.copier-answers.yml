@@ -1,0 +1,15 @@
+# Copier answers for project-template. Change them with `copier update` or
+# `copier recopy` (see README.md), never by hand.
+_commit: v0.4.5
+_src_path: git@github.com:idemidentity/project-template.git
+container_user: vps
+create_github_repo: false
+github_owner: ahiru-t3ch
+github_ssh_443: true
+postgres: false
+project_id: hackathon-ia-sante
+project_name: Hackathon IA Santé
+proposals: true
+python_version: '3.14'
+repo_name: hackathon-ia-sante
+vault_owner: VPS (Veille Prevention et Soin)

@@ -1,0 +1,7 @@
+# Mistral Vibe defaults for new projects: top-level keys missing from the
+# project's ~/.ai/vibe/config.toml are added; keys already there are kept.
+theme = "auto"
+active_model = "mistral-large-4-0-3"
+models = [
+    { thinking = "max", alias = "glm-5-3" },
+]

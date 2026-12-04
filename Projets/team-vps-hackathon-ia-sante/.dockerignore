@@ -1,0 +1,19 @@
+# Contexte de build = racine du repo, pour le backend ET le frontend
+**/.venv
+**/__pycache__
+**/*.pyc
+**/.env
+**/.env.*
+!**/.env.example
+**/.pytest_cache
+.git
+.vscode
+frontend/node_modules
+frontend/.next
+frontend/next-env.d.ts
+frontend/tsconfig.tsbuildinfo
+train_model/*.ipynb
+train_model/*.csv
+train_model/*.xlsx
+backend/tests
+backend/.test-veille.db

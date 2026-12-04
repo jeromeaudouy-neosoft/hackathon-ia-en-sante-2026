@@ -1,0 +1,11 @@
+/* Stylesheet of the new interface: imported by its pages, never by /suivi (D5). */
+@import "tailwindcss";
+@import "./tokens.css";
+
+@source not "../app/suivi";
+
+@layer base {
+  body {
+    @apply bg-background font-body text-body-md text-on-surface antialiased;
+  }
+}

@@ -1,0 +1,31 @@
+ID patient,Âge (ans),Poids (kg),Antécédents médicaux,Mode de vie,Traitements en cours,Présence aidant,Numéro de lit fictif,Secteur d'hositalisation,Durée hospitalisation écoulée (j),Historique médical,Motif hospitalisation,Mobilité actuelle,Situation simulée
+P001,84,58,Maladie de Parkinson; HTA,Domicile seul; activité faible,Lévodopa; amlodipine,Non,LIT-01,,6,Deux chutes à domicile en 6 mois,Décompensation motrice,Déambulateur,Tentatives répétées de lever nocturne
+P002,72,81,Diabète type 2; HTA,Domicile en couple; marche quotidienne,Metformine; ramipril,Visites quotidiennes,LIT-02,,3,Aucune chute connue,Pneumonie,Autonome,Toux au repos sans tentative de lever
+P003,91,65,Trouble neurocognitif; ostéoporose,EHPAD; aide quotidienne,Donépézil; vitamine D,Visites occasionnelles,LIT-03,,5,Fracture du poignet après chute,Infection urinaire,Aide humaine,Agitation et recherche de la sortie
+P004,45,70,Asthme,Domicile seul; sportif,Budésonide/formotérol,Non,LIT-04,,1,Aucune chute connue,Surveillance après chirurgie ambulatoire,Autonome,Lecture au lit
+P005,67,92,HTA; obésité,Domicile en famille; sédentaire,Amlodipine; paracétamol,Visites quotidiennes,LIT-05,,2,Chirurgie du genou ancienne,Prothèse totale de genou,Déambulateur,Tentative de lever sans aide
+P006,79,54,Insuffisance cardiaque; fibrillation atriale,Domicile seul; activité faible,Furosémide; bisoprolol; apixaban,Non,LIT-06,,7,Malaise orthostatique ancien,Décompensation cardiaque,Canne,Besoin urgent d'uriner
+P007,58,63,Épilepsie stabilisée,Domicile en couple; actif,Lévétiracétam,Visites quotidiennes,LIT-07,,2,Aucune chute connue,Surveillance neurologique,Autonome,Lever habituel autorisé
+P008,86,49,Dénutrition; ostéoporose,Domicile seul; aide à domicile,Vitamine D; compléments nutritionnels,Visites occasionnelles,LIT-08,Aile Gauche,8,Fracture vertébrale ancienne,Bilan de dénutrition,Aide humaine,Glissement vers le bord du lit
+P009,74,76,Insomnie; HTA,Domicile en couple; activité modérée,Zopiclone; losartan,Visites quotidiennes,LIT-09,Aile Droite,4,Chute nocturne récente,Bilan de vertiges,Canne,Somnolence au réveil
+P010,32,68,Aucun antécédent notable,Domicile en couple; sportif,Paracétamol,Visites quotidiennes,LIT-10,Aile Gauche,1,Aucune chute connue,Appendicectomie,Autonome,Repos calme
+P011,82,73,AVC ancien; hémiparésie,Domicile en famille; mobilité réduite,Clopidogrel; atorvastatine,Visites quotidiennes,LIT-11,Aile Droite,9,Rééducation après AVC,Infection respiratoire,Aide humaine,Tentative de transfert seul
+P012,69,88,Diabète type 2 sous insuline,Domicile seul; activité modérée,Insuline glargine; metformine,Non,LIT-12,Aile Droite,3,Hypoglycémie sévère ancienne,Déséquilibre glycémique,Autonome,Sueurs et agitation inhabituelle
+P013,93,46,Trouble neurocognitif; fragilité,EHPAD; dépendance importante,Paracétamol; vitamine D,Visites occasionnelles,LIT-13,Aile Gauche,10,Chutes répétées,Déshydratation,Aide humaine,Désorientation nocturne
+P014,55,82,Lombalgie chronique,Domicile en couple; activité faible,Tramadol; paracétamol,Visites quotidiennes,LIT-14,Aile Gauche,2,Aucune chute connue,Chirurgie lombaire,Déambulateur,Vertiges au premier lever
+P015,76,67,Glaucome; HTA,Domicile seul; marche quotidienne,Latanoprost; ramipril,Non,LIT-15,Aile Droite,4,Chute dans un escalier,Bilan de malaise,Canne,Recherche des lunettes
+P016,41,74,Migraine,Domicile seul; actif,Paracétamol,Non,LIT-16,Aile Droite,1,Aucune chute connue,Bilan digestif,Autonome,Utilisation de la sonnette
+P017,88,62,Parkinson; hypotension orthostatique,Domicile en couple; aide quotidienne,Lévodopa,Visites quotidiennes,LIT-17,Aile Gauche,6,Chutes lors des transferts,Bilan de malaises,Déambulateur,Redressement rapide au lit
+P018,63,95,HTA; apnée du sommeil,Domicile en couple; sédentaire,Valsartan,Visites occasionnelles,LIT-18,Aile Gauche,2,Aucune chute connue,Chirurgie abdominale,Autonome,Douleur au mouvement
+P019,80,59,Insuffisance rénale chronique; anémie,Domicile seul; activité faible,Époétine; furosémide,Non,LIT-19,Aile Droite,5,Malaise sans chute,Bilan d'anémie,Canne,Faiblesse au bord du lit
+P020,71,78,Neuropathie diabétique,Domicile en famille; activité faible,Metformine; prégabaline,Visites quotidiennes,LIT-20,Aile Droite,4,Chute en extérieur,Plaie du pied,Déambulateur,Lever sans chaussage adapté
+P021,24,61,Aucun antécédent notable,Domicile partagé; actif,Paracétamol,Visites occasionnelles,LIT-21,Aile Gauche,1,Aucune chute connue,Chirurgie du poignet,Autonome,Repos calme
+P022,85,57,Ostéoporose; arthrose,Domicile seul; aide à domicile,Alendronate; vitamine D,Non,LIT-22,Aile Gauche,7,Fracture de hanche ancienne,Douleur aiguë de hanche,Déambulateur,Tentative de rejoindre les toilettes
+P023,66,79,Fibrillation atriale,Domicile en couple; actif,Apixaban; bisoprolol,Visites quotidiennes,LIT-23,Aile Droite,3,Aucune chute connue,Cardioversion programmée,Autonome,Marche autorisée
+P024,90,51,Trouble neurocognitif; surdité,EHPAD; aide quotidienne,Mémantine,Visites occasionnelles,LIT-24,Aile Droite,6,Chute sans fracture,Pneumonie,Aide humaine,Appels répétés et agitation
+P025,52,86,Anxiété,Domicile seul; activité modérée,Lorazépam,Non,LIT-25,Aile Gauche,2,Aucune chute connue,Bilan de douleurs abdominales,Autonome,Somnolence après traitement
+P026,77,69,BPCO; HTA,Domicile en couple; activité faible,Tiotropium; amlodipine,Visites quotidiennes,LIT-26,Aile Gauche,5,Hospitalisation respiratoire ancienne,Exacerbation de BPCO,Canne,Essoufflement au transfert
+P027,60,72,Arthrose du genou,Domicile en famille; activité modérée,Paracétamol,Visites quotidiennes,LIT-27,Aile Gauche,3,Entorse ancienne,Arthroscopie du genou,Béquilles,Demande d'aide avant lever
+P028,83,64,Incontinence urinaire; HTA,Domicile seul; activité faible,Indapamide,Non,LIT-28,Aile Droite,4,Chute en allant aux toilettes,Infection urinaire,Canne,Urgence mictionnelle nocturne
+P029,48,77,Aucun antécédent notable,Domicile en couple; actif,Paracétamol,Visites quotidiennes,LIT-29,Aile Droite,2,Aucune chute connue,Chirurgie digestive,Autonome,Changement de position au lit
+P030,95,44,Fragilité; ostéoporose; trouble neurocognitif,EHPAD; dépendance importante,Vitamine D; paracétamol,Visites occasionnelles,LIT-30,Aile Gauche,12,Fracture du col fémoral ancienne,Infection urinaire,Aide humaine,Tentative de lever avec désorientation

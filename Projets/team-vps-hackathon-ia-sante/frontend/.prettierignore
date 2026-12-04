@@ -1,0 +1,8 @@
+# Legacy interface (CRLF, kept as is; removed in plan step I2)
+src/app/suivi/
+styles.css
+# Rewritten by next dev; see AGENTS.md
+*.md
+package-lock.json
+.next/
+next-env.d.ts

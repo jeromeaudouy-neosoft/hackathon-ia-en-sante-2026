@@ -1,0 +1,7 @@
+# Files AI assistants in the IDE should not read (.gitignore syntax).
+.DS_Store
+*.log
+*.tmp
+# Per-developer agent state and transcripts (host-side store for ~/.ai)
+.ai/
+.env

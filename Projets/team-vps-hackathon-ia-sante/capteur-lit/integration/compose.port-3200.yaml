@@ -1,0 +1,11 @@
+# Réglage local pour voir l'application de l'équipe sur ce PC sans toucher à ses fichiers :
+# son interface est publiée sur le port 3200, parce que le port 3000 est déjà pris ici.
+# Usage, depuis le dossier du dépôt de l'équipe :
+#   docker compose -f compose.yaml -f <ce fichier> up -d --build db backend frontend
+services:
+  backend:
+    environment:
+      FRONTEND_ORIGIN: http://localhost:3200
+  frontend:
+    ports: !override
+      - "3200:3000"

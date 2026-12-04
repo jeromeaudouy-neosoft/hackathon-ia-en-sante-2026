@@ -1,0 +1,140 @@
+{
+  "width": 1440,
+  "height": 680,
+  "gridSize": 20,
+  "zones": [
+    {
+      "id": "zone-couloir",
+      "kind": "couloir",
+      "label": "Couloir",
+      "x": 0,
+      "y": 260,
+      "width": 1440,
+      "height": 160
+    },
+    {
+      "id": "zone-poste-de-soins",
+      "kind": "poste-de-soins",
+      "label": "Poste de soins",
+      "x": 1080,
+      "y": 420,
+      "width": 360,
+      "height": 260
+    }
+  ],
+  "rooms": [
+    {
+      "id": "room-201",
+      "number": "201",
+      "x": 0,
+      "y": 0,
+      "width": 360,
+      "height": 260,
+      "door": "bottom",
+      "beds": [
+        {
+          "id": "bed-201-a"
+        }
+      ]
+    },
+    {
+      "id": "room-202",
+      "number": "202",
+      "x": 360,
+      "y": 0,
+      "width": 360,
+      "height": 260,
+      "door": "bottom",
+      "beds": [
+        {
+          "id": "bed-202-a"
+        },
+        {
+          "id": "bed-202-b"
+        }
+      ]
+    },
+    {
+      "id": "room-203",
+      "number": "203",
+      "x": 720,
+      "y": 0,
+      "width": 360,
+      "height": 260,
+      "door": "bottom",
+      "beds": [
+        {
+          "id": "bed-203-a"
+        },
+        {
+          "id": "bed-203-b"
+        }
+      ]
+    },
+    {
+      "id": "room-207",
+      "number": "207",
+      "x": 1080,
+      "y": 0,
+      "width": 360,
+      "height": 260,
+      "door": "bottom",
+      "beds": [
+        {
+          "id": "bed-207-a"
+        },
+        {
+          "id": "bed-207-b"
+        }
+      ]
+    },
+    {
+      "id": "room-204",
+      "number": "204",
+      "x": 0,
+      "y": 420,
+      "width": 360,
+      "height": 260,
+      "door": "top",
+      "beds": [
+        {
+          "id": "bed-204-a"
+        }
+      ]
+    },
+    {
+      "id": "room-205",
+      "number": "205",
+      "x": 360,
+      "y": 420,
+      "width": 360,
+      "height": 260,
+      "door": "top",
+      "beds": [
+        {
+          "id": "bed-205-a"
+        },
+        {
+          "id": "bed-205-b"
+        }
+      ]
+    },
+    {
+      "id": "room-206",
+      "number": "206",
+      "x": 720,
+      "y": 420,
+      "width": 360,
+      "height": 260,
+      "door": "top",
+      "beds": [
+        {
+          "id": "bed-206-a"
+        },
+        {
+          "id": "bed-206-b"
+        }
+      ]
+    }
+  ]
+}

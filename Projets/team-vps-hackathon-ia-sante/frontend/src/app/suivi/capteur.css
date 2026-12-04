@@ -1,0 +1,96 @@
+/* Capteur de lit par Wi-Fi (veille de nuit) : icône sur les lignes en priorité élevée, alerte, fenêtre du capteur. */
+
+/* Icône « chute », à droite de la priorité */
+.capteur-icone { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; padding: 0; border: 1px solid #e2e7e3; border-radius: 8px; background: #fff; cursor: pointer; transition: background .2s, border-color .2s; }
+.capteur-icone img { display: block; width: 20px; height: 20px; }
+/* Démonstration : un seul capteur est réel ; les autres icônes ont l'apparence d'un capteur actif et calme. */
+.capteur-icone.sans-capteur { border-color: #cfe3d6; background: var(--green-pale); cursor: default; }
+.capteur-icone.deconnecte, .capteur-icone.attente { opacity: .55; }
+.capteur-icone.calme { border-color: #cfe3d6; background: var(--green-pale); }
+.capteur-icone.agite { border-color: #e9c48f; background: #fbe9cf; }
+.capteur-icone.alerte_agitation, .capteur-icone.alerte_ample { border: 2px solid #f00; background: #fff; animation: capteur-icone-clignote .7s ease-in-out infinite alternate; }
+
+/* Ligne du patient en alerte */
+.patient-row.capteur-ligne-alerte { margin: 0 -8px; padding-left: 10px; padding-right: 10px; border-radius: 10px; animation: capteur-ligne-clignote .7s ease-in-out infinite alternate; }
+
+/* Bandeau d'alerte, en haut de la page */
+/* Collant : il reste visible en haut de l'écran même si la page a été défilée. */
+.capteur-bandeau { position: sticky; top: 10px; z-index: 40; display: flex; align-items: center; gap: 14px; margin-bottom: 16px; padding: 14px 18px; border-radius: 10px; background: var(--red); color: #fff; box-shadow: 0 6px 20px rgba(199, 88, 80, .35); animation: capteur-bandeau-pulse 1.4s ease-in-out infinite alternate; }
+.capteur-bandeau-icone { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 10px; background: #fff; }
+.capteur-bandeau > div { flex: 1; min-width: 0; }
+.capteur-bandeau strong { display: block; font: 700 14px "Manrope", sans-serif; }
+.capteur-bandeau p { margin: 3px 0 0; font-size: 12px; opacity: .92; }
+.capteur-bandeau button { flex: none; padding: 9px 14px; border: 1px solid rgba(255, 255, 255, .7); border-radius: 8px; background: transparent; color: #fff; font: 600 12px "Manrope", sans-serif; cursor: pointer; }
+.capteur-bandeau button:hover { background: rgba(255, 255, 255, .16); }
+
+/* Fenêtre du capteur, par-dessus la page */
+.capteur-voile { position: fixed; inset: 0; z-index: 80; display: flex; align-items: center; justify-content: center; padding: 22px; background: rgba(24, 34, 29, .55); }
+.capteur-fenetre { display: flex; flex-direction: column; width: min(1560px, 100%); height: min(960px, 100%); overflow: hidden; border-radius: 14px; background: #fff; box-shadow: 0 24px 70px rgba(0, 0, 0, .35); }
+.capteur-fenetre > header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 18px; border-bottom: 1px solid #edf0ed; }
+.capteur-fenetre > header h2 { margin: 2px 0 0; font: 700 16px "Manrope", sans-serif; }
+.capteur-fenetre > header .eyebrow { margin: 0; }
+.capteur-fenetre iframe { flex: 1; width: 100%; border: 0; background: #0f1115; }
+
+@keyframes capteur-icone-clignote { from { opacity: 1; } to { opacity: .2; } }
+@keyframes capteur-ligne-clignote { from { background: transparent; } to { background: var(--red-pale); } }
+@keyframes capteur-bandeau-pulse { from { filter: brightness(1); } to { filter: brightness(1.12); } }
+
+/* Pas de clignotement pour qui a demandé moins d'animations : l'alerte reste visible par la couleur. */
+@media (prefers-reduced-motion: reduce) {
+  .capteur-icone.alerte_agitation, .capteur-icone.alerte_ample, .patient-row.capteur-ligne-alerte, .capteur-bandeau { animation: none; }
+  .patient-row.capteur-ligne-alerte { background: var(--red-pale); }
+}
+
+/* Page « Plan de l'étage » : le plan de l'équipe (page /plan) dans un cadre, sur toute la hauteur disponible. */
+.capteur-plan { height: calc(100vh - 70px - 30px); padding-top: 22px; }
+.capteur-plan iframe { display: block; width: 100%; height: 100%; border: 1px solid #e8ede8; border-radius: 14px; background: #fff; }
+
+/* Liste : l'âge n'est plus collé au nom du patient. */
+.patient-name + .patient-meta { margin-left: 8px; }
+
+/* Vue d'ensemble : le bloc « Un regard attentif, chaque jour » n'est plus affiché. */
+.notice-banner { display: none; }
+
+/* Vue d'ensemble : mini-plan en direct, réunion prévention sur un patient choisi, priorités élevées.
+   La liste complète des patients reste sur sa page (« Liste des patients ») : elle n'est plus affichée ici. */
+.capteur-vue-ensemble .patient-panel { display: none; }
+/* Les quatre chiffres du haut répétaient le camembert : ils sont repris une seule fois, dans la synthèse. */
+.capteur-vue-ensemble .stats-grid { display: none; }
+/* Deux colonnes de même hauteur : le plan à gauche, la synthèse et la réunion à droite, bords alignés. */
+.capteur-apercu { display: grid; grid-template-columns: minmax(0, 2.1fr) minmax(270px, 1fr); gap: 13px; align-items: stretch; margin-bottom: 16px; }
+.capteur-carte { display: flex; flex-direction: column; padding: 18px 19px 19px; }
+.capteur-carte .panel-heading { margin-bottom: 13px; }
+.capteur-mini { position: relative; flex: 1; min-height: 240px; aspect-ratio: 1440 / 716; overflow: hidden; border-radius: 9px; background: #f2f4f5; }
+.capteur-mini iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.capteur-mini-voile { position: absolute; inset: 0; border: 0; background: transparent; cursor: pointer; }
+.capteur-mini-voile:hover { background: rgb(47 114 91 / 6%); }
+.capteur-colonne { display: flex; flex-direction: column; gap: 13px; }
+.capteur-colonne > .capteur-carte { flex: 1; }
+.capteur-reunion { display: flex; flex-direction: column; gap: 9px; margin-top: auto; }
+.capteur-reunion select { width: 100%; min-height: 39px; padding: 0 10px; border: 1px solid #e4eae4; border-radius: 8px; background: #fff; color: #33463e; font: inherit; font-size: 10px; }
+.capteur-reunion .button:disabled { opacity: .5; cursor: default; transform: none; }
+.capteur-priorites { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.capteur-priorites button { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 10px; width: 100%; padding: 9px 10px; border: 1px solid #edf0eb; border-radius: 8px; background: #fff; color: #33463e; font: inherit; font-size: 10px; text-align: left; cursor: pointer; }
+.capteur-priorites button:hover { background: #f8faf8; }
+.capteur-priorites span { color: #9aa59f; font-size: 9px; }
+.capteur-priorites b { color: #b55d52; }
+.capteur-priorites li.en-alerte button { border-color: var(--red); animation: capteur-ligne-clignote .7s ease-in-out infinite alternate; }
+.capteur-priorites li.vide { padding: 6px 2px; color: #9aa59f; font-size: 10px; }
+@media (max-width: 1100px) { .capteur-apercu { grid-template-columns: 1fr; } }
+
+/* Camembert de répartition : la légende nomme et chiffre chaque part, la couleur n'est jamais seule. */
+.capteur-camembert { display: flex; align-items: center; gap: 16px; }
+.capteur-camembert svg { flex: none; width: 116px; height: 116px; }
+.capteur-camembert-total { fill: #20342e; font: 700 9px "Manrope", sans-serif; }
+.capteur-camembert-unite { fill: #929e96; font-size: 3.1px; }
+.capteur-camembert ul { display: flex; flex: 1; flex-direction: column; gap: 9px; margin: 0; padding: 0; list-style: none; }
+.capteur-camembert li { display: grid; grid-template-columns: auto 1fr auto auto; align-items: center; gap: 8px; color: #33463e; font-size: 10px; }
+.capteur-camembert li i { width: 9px; height: 9px; border-radius: 3px; }
+.capteur-camembert li b { font: 700 13px "Manrope", sans-serif; }
+.capteur-camembert li em { min-width: 30px; color: #929e96; font-size: 9px; font-style: normal; text-align: right; }
+
+/* Synthèse : les chiffres qui ne sont pas dans le camembert, sur une ligne alignée en bas de la carte. */
+.capteur-chiffres { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: auto; padding-top: 16px; }
+.capteur-chiffres > div { display: flex; flex-direction: column; gap: 2px; padding: 10px 11px; border-radius: 8px; background: #f6f8f6; }
+.capteur-chiffres b { color: #20342e; font: 700 17px "Manrope", sans-serif; }
+.capteur-chiffres span { color: #929e96; font-size: 9px; }

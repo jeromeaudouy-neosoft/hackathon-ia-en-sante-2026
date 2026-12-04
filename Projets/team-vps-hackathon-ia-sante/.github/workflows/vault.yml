@@ -1,0 +1,14 @@
+# Keeps the shared vault consistent: every proposal has one valid status card
+# (docs/vault/Proposals/AGENTS.md). Standard library only, no setup needed.
+name: vault
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  proposals:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/check_proposals.py

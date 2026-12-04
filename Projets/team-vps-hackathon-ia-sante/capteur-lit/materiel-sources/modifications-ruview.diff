@@ -1,0 +1,85 @@
+diff --git a/firmware/esp32-csi-node/main/CMakeLists.txt b/firmware/esp32-csi-node/main/CMakeLists.txt
+index 0cabf5d..9d78c1f 100644
+--- a/firmware/esp32-csi-node/main/CMakeLists.txt
++++ b/firmware/esp32-csi-node/main/CMakeLists.txt
+@@ -4,6 +4,8 @@ set(SRCS
+     "wasm_runtime.c" "wasm_upload.c" "rvf_parser.c"
+     "mmwave_sensor.c"
+     "swarm_bridge.c"
++    # Ajout hackathon : LED de pré-alarme et buzzer d'alarme au chevet
++    "alarme_locale.c"
+     # ADR-081 — adaptive CSI mesh firmware kernel
+     "rv_radio_ops_esp32.c"
+     "rv_feature_state.c"
+@@ -36,6 +38,7 @@ set(REQUIRES
+     esp_driver_spi
+     esp_driver_i2c
+     driver
++    esp_driver_ledc
+     lwip
+     mbedtls
+ )
+diff --git a/firmware/esp32-csi-node/main/csi_collector.c b/firmware/esp32-csi-node/main/csi_collector.c
+index 6a15443..32453b0 100644
+--- a/firmware/esp32-csi-node/main/csi_collector.c
++++ b/firmware/esp32-csi-node/main/csi_collector.c
+@@ -276,6 +276,21 @@ static void wifi_csi_callback(void *ctx, wifi_csi_info_t *info)
+ {
+     (void)ctx;
+ 
++    /* ADR-060: MAC address filtering — drop frames from non-matching sources.
++     * Uses defensively-copied s_filter_mac instead of g_nvs_config (which can
++     * be corrupted by wifi_init_sta — same root cause as the node_id clobber).
++     *
++     * Ajout hackathon (4 déc.) : ce filtre passe AVANT la limite de cadence.
++     * Quand une carte écoute une autre carte, elle entend aussi le téléphone
++     * (balises, réponses aux pings) ; dans l'ordre d'origine, ces trames
++     * écartées consommaient quand même les créneaux de 20 ms et affamaient
++     * l'émetteur voulu. Coût : une comparaison de 6 octets par trame. */
++    if (s_filter_mac_set) {
++        if (memcmp(info->mac, s_filter_mac, 6) != 0) {
++            return;  /* Source MAC doesn't match filter — skip frame. */
++        }
++    }
++
+     /* Early rate gate: drop excess callbacks to ~50 Hz to prevent
+      * SPI flash cache crash in WiFi ISR (wDev_ProcessFiq). */
+     int64_t now_us = esp_timer_get_time();
+@@ -285,15 +300,6 @@ static void wifi_csi_callback(void *ctx, wifi_csi_info_t *info)
+     }
+     s_last_process_us = now_us;
+ 
+-    /* ADR-060: MAC address filtering — drop frames from non-matching sources.
+-     * Uses defensively-copied s_filter_mac instead of g_nvs_config (which can
+-     * be corrupted by wifi_init_sta — same root cause as the node_id clobber). */
+-    if (s_filter_mac_set) {
+-        if (memcmp(info->mac, s_filter_mac, 6) != 0) {
+-            return;  /* Source MAC doesn't match filter — skip frame. */
+-        }
+-    }
+-
+     s_cb_count++;
+ 
+     if (s_cb_count <= 3 || (s_cb_count % 100) == 0) {
+diff --git a/firmware/esp32-csi-node/main/main.c b/firmware/esp32-csi-node/main/main.c
+index 6991efe..8f8ee1d 100644
+--- a/firmware/esp32-csi-node/main/main.c
++++ b/firmware/esp32-csi-node/main/main.c
+@@ -25,6 +25,7 @@
+ #include "nvs_config.h"
+ #include "edge_processing.h"
+ #include "ota_update.h"
++#include "alarme_locale.h"
+ #include "power_mgmt.h"
+ #include "wasm_runtime.h"
+ #include "wasm_upload.h"
+@@ -380,6 +381,9 @@ void app_main(void)
+     ESP_LOGI(TAG, "Mock CSI mode: skipping OTA server (no network)");
+ #endif
+ 
++    /* Ajout hackathon : LED de pré-alarme (GPIO 6) et buzzer d'alarme (GPIO 3). */
++    (void)alarme_locale_register(ota_server);
++
+     /* ADR-040: Initialize WASM programmable sensing runtime. */
+     esp_err_t wasm_ret = wasm_runtime_init();
+     if (wasm_ret != ESP_OK) {
